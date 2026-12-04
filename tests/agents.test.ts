@@ -138,8 +138,8 @@ test('--agent is parsed and validated', async (t) => {
 
   // Then
   assert.equal(claude.agent, 'claude');
-  assert.throws(invalid, /Unknown --agent: x/);
-  assert.throws(missing, /Unknown --agent/);
+  assert.throws(invalid, /argument .x. is invalid/);
+  assert.throws(missing, /--agent <agent>/);
 });
 
 for (const judge of [false, true]) {
