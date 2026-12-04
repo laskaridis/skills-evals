@@ -4,3 +4,9 @@ coverage/
 **/artifacts/
 .pnpm-store/
 *.tgz
+
+
+.agents/
+.claude
+skills-lock.json
+
