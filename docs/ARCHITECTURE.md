@@ -36,7 +36,7 @@ Package:
 
 ```
 src/bin.ts               Executable entry (`skills-evals`)
-src/cli.ts               Argument and config parsing, suite orchestration (`main`)
+src/lib/cli.ts           Argument and config parsing, suite orchestration (`main`)
 src/index.ts             Public API for check hooks and programmatic use
 src/lib/                 Implementation modules
 grading/                 Default judge rubric.md and quality.schema.json

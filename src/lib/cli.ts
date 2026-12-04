@@ -9,48 +9,48 @@
  *
  * @module
  */
-import type { Control } from './lib/controls.ts';
-import type { CaseDefinition } from './lib/cases.ts';
-import type { Transport } from './lib/execution.ts';
+import type { Control } from './controls.ts';
+import type { CaseDefinition } from './cases.ts';
+import type { Transport } from './execution.ts';
 import * as fs from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createCase, loadCases } from './lib/cases.ts';
-import { calibrate } from './lib/calibration.ts';
-import { loadJudgeControls } from './lib/controls.ts';
+import { createCase, loadCases } from './cases.ts';
+import { calibrate } from './calibration.ts';
+import { loadJudgeControls } from './controls.ts';
 import {
   PROJECT_CONFIG_FILE,
   SUITE_CONFIG_FILE,
   loadConfigFile,
   type ExecutionConfig,
   type PathsConfig,
-} from './lib/config.ts';
-import { loadDeterministicChecksFor } from './lib/checks.ts';
-import type { AgentName } from './lib/agents.ts';
-import { AGENT_NAMES, DEFAULT_AGENT, getAgent } from './lib/agents.ts';
-import { writeJSON } from './lib/utils.ts';
+} from './config.ts';
+import { loadDeterministicChecksFor } from './checks.ts';
+import type { AgentName } from './agents.ts';
+import { AGENT_NAMES, DEFAULT_AGENT, getAgent } from './agents.ts';
+import { writeJSON } from './utils.ts';
 import {
   compareResults,
   infrastructureFailure,
   observedSettings,
   report,
-} from './lib/reporting.ts';
-import { preflight, type PreflightOptions } from './lib/preflight.ts';
+} from './reporting.ts';
+import { preflight, type PreflightOptions } from './preflight.ts';
 import {
   buildRunResults,
   type ResultsOptions,
   type RunResults,
-} from './lib/results.ts';
-import { runCase, type CaseOptions } from './lib/run-case.ts';
+} from './results.ts';
+import { runCase, type CaseOptions } from './run-case.ts';
 import {
   busy,
   printCalibration,
   printCase,
   printHeader,
   printSummary,
-} from './lib/ui.ts';
+} from './ui.ts';
 
 /** Resolved settings for an eval run, including optional injectable transport and checks. */
 export interface RunOptions
@@ -68,6 +68,7 @@ export interface RunOptions
 /** Package root, holding `package.json` and the default `grading/` files. */
 const PACKAGE_ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
+  '..',
   '..',
 );
 

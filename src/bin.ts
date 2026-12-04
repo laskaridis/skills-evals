@@ -7,7 +7,7 @@
  * @module
  */
 
-import { main } from './cli.ts';
+import { main } from './lib/cli.ts';
 
 await main().catch((error) => {
   console.error(error.stack);

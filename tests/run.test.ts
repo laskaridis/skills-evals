@@ -4,7 +4,7 @@ import type { Control } from '../src/lib/controls.ts';
 import type { TransportCall } from './helpers.ts';
 import type { CaseDefinition } from '../src/lib/cases.ts';
 import type { RunResults } from '../src/lib/results.ts';
-import { runSuite, type RunOptions } from '../src/cli.ts';
+import { runSuite, type RunOptions } from '../src/lib/cli.ts';
 import { fixture, fakeTransport } from './helpers.ts';
 
 async function suiteRun(

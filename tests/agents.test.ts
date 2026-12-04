@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fakeClaude, put, temporary } from './helpers.ts';
 import { getAgent, parseClaudeTrace } from '../src/lib/agents.ts';
 import { invoke } from '../src/lib/execution.ts';
-import { argumentsFor } from '../src/cli.ts';
+import { argumentsFor } from '../src/lib/cli.ts';
 import { readJSON } from '../src/lib/utils.ts';
 
 const jsonl = (events: unknown[]) =>

@@ -17,7 +17,7 @@ export type {
 
 export type { Snapshot } from './lib/utils.ts';
 
-export type { RunOptions } from './cli.ts';
+export type { RunOptions } from './lib/cli.ts';
 
 export type { RunResults } from './lib/results.ts';
 
@@ -32,4 +32,4 @@ export {
   snapshot,
 } from './lib/utils.ts';
 
-export { main } from './cli.ts';
+export { main } from './lib/cli.ts';

@@ -1,4 +1,4 @@
-import type { RunOptions } from '../src/cli.ts';
+import type { RunOptions } from '../src/lib/cli.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import path from 'node:path';

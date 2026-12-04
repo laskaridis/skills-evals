@@ -3,7 +3,7 @@ import type { CaseDefinition, Requirement } from '../src/lib/cases.ts';
 import type { JudgeVerdict } from '../src/lib/judging.ts';
 import type { InvocationMode } from '../src/lib/agents.ts';
 import type { ExecutionOptions, Transport } from '../src/lib/execution.ts';
-import type { RunOptions } from '../src/cli.ts';
+import type { RunOptions } from '../src/lib/cli.ts';
 import * as fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';

@@ -9,7 +9,7 @@ vi.mock('node:fs/promises', async (importOriginal) => ({
 
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { argumentsFor, main } from '../src/cli.ts';
+import { argumentsFor, main } from '../src/lib/cli.ts';
 import {
   temporary,
   put,
