@@ -63,4 +63,4 @@ jobs:
         run: node dist/bin.js --help
 
       - name: Check package contents
-        run: pnpm pack --dry-run
+        run: npm pack --dry-run
