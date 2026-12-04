@@ -185,6 +185,9 @@ importers:
 
   .:
     dependencies:
+      commander:
+        specifier: ^15.1.0
+        version: 15.1.0
       yaml:
         specifier: ^2.9.1
         version: 2.9.1
