@@ -1,0 +1,511 @@
+/**
+ * Command-line interface of the skill evaluation harness (`skills-evals`).
+ * The executable entry is `bin.ts`; this module has no import side effects.
+ *
+ * Responsibilities:
+ * - parse arguments and layer config files into run options
+ * - locate the skill, the suite and the grading files
+ * - run a suite's cases and calibration, then persist results and report
+ *
+ * @module
+ */
+import type { Control } from './lib/controls.ts';
+import type { CaseDefinition } from './lib/cases.ts';
+import type { Transport } from './lib/execution.ts';
+import * as fs from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createCase, loadCases } from './lib/cases.ts';
+import { calibrate } from './lib/calibration.ts';
+import { loadJudgeControls } from './lib/controls.ts';
+import {
+  PROJECT_CONFIG_FILE,
+  SUITE_CONFIG_FILE,
+  loadConfigFile,
+  type ExecutionConfig,
+  type PathsConfig,
+} from './lib/config.ts';
+import { loadDeterministicChecksFor } from './lib/checks.ts';
+import type { AgentName } from './lib/agents.ts';
+import { AGENT_NAMES, DEFAULT_AGENT, getAgent } from './lib/agents.ts';
+import { writeJSON } from './lib/utils.ts';
+import {
+  compareResults,
+  infrastructureFailure,
+  observedSettings,
+  report,
+} from './lib/reporting.ts';
+import { preflight, type PreflightOptions } from './lib/preflight.ts';
+import {
+  buildRunResults,
+  type ResultsOptions,
+  type RunResults,
+} from './lib/results.ts';
+import { runCase, type CaseOptions } from './lib/run-case.ts';
+import {
+  busy,
+  printCalibration,
+  printCase,
+  printHeader,
+  printSummary,
+} from './lib/ui.ts';
+
+/** Resolved settings for an eval run, including optional injectable transport and checks. */
+export interface RunOptions
+  extends CaseOptions, PreflightOptions, ResultsOptions {
+  create?: boolean;
+  help?: boolean;
+  /** Config file given by --config; absolute once resolved. */
+  config?: string;
+  /** Directory holding the skills; `<skillsDir>/<skill>` is the default skill. */
+  skillsDir: string;
+  /** Directory holding the suites; `<suitesDir>/<skill>` is the suite. */
+  suitesDir: string;
+}
+
+/** Package root, holding `package.json` and the default `grading/` files. */
+const PACKAGE_ROOT = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..',
+);
+
+/** Default layout paths, relative to the project directory. */
+const DEFAULT_PATHS = {
+  skills: 'skills',
+  suites: path.join('evals', 'skills'),
+};
+
+const USAGE =
+  'skills-evals SKILL [--model MODEL] [--config FILE] [--agent codex|claude] [--skill DIR | --no-skill] [--no-checks] [--case CASE_ID] [--judge-model MODEL] [--reasoning high] [--judge-reasoning high] [--compare RESULTS.json] [--calibrate] [--skills-dir DIR] [--suites-dir DIR] [--grading-dir DIR]\n       skills-evals SKILL --case CASE_ID --create [--suites-dir DIR]';
+
+/**
+ * Parses CLI arguments into run options. Each execution setting comes from
+ * the most specific source that sets it: CLI flag, `--config FILE`,
+ * `<suites>/<skill>/config.yml`, the project `skills-evals.config.yml`, then
+ * the built-in default. Paths (`--skills-dir`, `--suites-dir`,
+ * `--grading-dir`) come from a CLI flag, `--config FILE`, the project file,
+ * then the defaults `skills/`, `evals/skills/` and the packaged `grading/`.
+ * @param argv Arguments after the script name: the skill name, then flags.
+ * @param cwd Project directory: holds the project config file, anchors the
+ * default paths and resolves relative path flags.
+ * @throws When arguments or a config file are invalid, or no model is set.
+ */
+export function argumentsFor(argv: string[], cwd = process.cwd()): RunOptions {
+  const options = { calibrate: false } as RunOptions;
+  const flagPaths: PathsConfig = {};
+  const pathNames: Record<string, keyof PathsConfig> = {
+    '--skills-dir': 'skills',
+    '--suites-dir': 'suites',
+    '--grading-dir': 'grading',
+  };
+  const names: Record<
+    string,
+    | 'skill'
+    | 'model'
+    | 'judgeModel'
+    | 'reasoning'
+    | 'judgeReasoning'
+    | 'compare'
+    | 'case'
+    | 'config'
+  > = {
+    '--skill': 'skill',
+    '--model': 'model',
+    '--judge-model': 'judgeModel',
+    '--reasoning': 'reasoning',
+    '--judge-reasoning': 'judgeReasoning',
+    '--compare': 'compare',
+    '--case': 'case',
+    '--config': 'config',
+  };
+
+  if (argv[0] && !argv[0].startsWith('--')) {
+    options.skillName = argv[0];
+  }
+
+  for (let i = options.skillName ? 1 : 0; i < argv.length; i++) {
+    const arg = argv[i];
+
+    if (arg === '--calibrate') {
+      options.calibrate = true;
+      continue;
+    }
+
+    if (arg === '--no-skill') {
+      options.noSkill = true;
+      continue;
+    }
+
+    if (arg === '--no-checks') {
+      options.noChecks = true;
+      continue;
+    }
+
+    if (arg === '--create') {
+      options.create = true;
+      continue;
+    }
+
+    if (arg === '--help') {
+      options.help = true;
+      continue;
+    }
+
+    if (arg === '--agent') {
+      const value = argv[++i];
+
+      if (!AGENT_NAMES.includes(value as AgentName)) {
+        throw new Error(
+          `Unknown --agent: ${value}; use ${AGENT_NAMES.join(', ')}`,
+        );
+      }
+
+      options.agent = value as AgentName;
+      continue;
+    }
+
+    if (pathNames[arg] && argv[i + 1] && !argv[i + 1].startsWith('--')) {
+      flagPaths[pathNames[arg]] = path.resolve(cwd, argv[++i]);
+      continue;
+    }
+
+    if (!names[arg] || !argv[i + 1] || argv[i + 1].startsWith('--')) {
+      throw new Error(`Invalid/missing argument: ${arg}`);
+    }
+
+    options[names[arg]] = argv[++i];
+  }
+
+  if (options.help) {
+    return options;
+  }
+
+  if (!options.skillName) {
+    throw new Error('A skill name is required; use --help');
+  }
+
+  if (
+    options.skillName &&
+    !/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(options.skillName)
+  ) {
+    throw new Error('Unsafe skill name');
+  }
+
+  if (options.noSkill && options.skill) {
+    throw new Error('--no-skill and --skill are mutually exclusive');
+  }
+
+  if (options.config) {
+    options.config = path.resolve(cwd, options.config);
+  }
+
+  // Loaded before --create so an invalid or missing config fails early.
+  const { config, paths, projectFile, skillSource } = _loadConfig(
+    cwd,
+    options.skillName,
+    options.config,
+    flagPaths,
+  );
+
+  options.skillsDir = paths.skills;
+  options.suitesDir = paths.suites;
+  options.grading = paths.grading;
+
+  if (options.create) {
+    if (!options.case) {
+      throw new Error('--create requires --case');
+    }
+
+    return options;
+  }
+
+  options.agent ??= config.agent ?? DEFAULT_AGENT;
+  const model = options.model ?? config.model;
+
+  if (!model) {
+    throw new Error(
+      '--model is required (or execution.agent_model in a config file); use --help',
+    );
+  }
+
+  options.model = model;
+  options.reasoning ??= config.reasoning ?? 'high';
+  options.judgeModel ??= config.judgeModel ?? options.model;
+  options.judgeReasoning ??= config.judgeReasoning ?? options.reasoning;
+
+  if (options.noSkill) {
+    options.skill = '';
+  } else if (options.skill) {
+    options.skill = path.resolve(cwd, options.skill);
+  } else if (config.skill) {
+    // The root config applies to every suite; guard against installing the wrong skill.
+    const name = path.basename(config.skill);
+
+    if (skillSource === projectFile && name !== options.skillName) {
+      throw new Error(
+        `execution.skill_dir in ${skillSource} points to '${name}' but the suite is '${options.skillName}'; use --skill or --no-skill`,
+      );
+    }
+
+    options.skill = config.skill;
+  } else {
+    options.skill = path.join(options.skillsDir, options.skillName);
+  }
+
+  if (options.compare) {
+    options.compare = path.resolve(cwd, options.compare);
+  }
+
+  return options;
+}
+
+/** A prepared suite run: its options, directories, inputs and results sink. */
+export interface SuiteRun {
+  // options.signal cancels the run: no new case or calibration starts after it.
+  options: RunOptions;
+  runtime: string;
+  directory: string;
+  cases: CaseDefinition[];
+  controls: Control[] | null;
+  results: RunResults;
+  persist: () => Promise<void>;
+}
+
+/**
+ * Runs the selected cases (then calibration) into `results`, persisting after
+ * each step. Never touches `process`: signals and exit codes belong to the
+ * caller. Stops starting new work once `options.signal` is aborted.
+ */
+export async function runSuite({
+  options,
+  runtime,
+  directory,
+  cases,
+  controls,
+  results,
+  persist,
+}: SuiteRun): Promise<void> {
+  const cancelled = () => options.signal?.aborted ?? false;
+
+  for (const item of cases.filter(
+    (c) => !options.case || c.id === options.case,
+  )) {
+    if (cancelled()) {
+      break;
+    }
+
+    const result = await busy(item.id, () =>
+      runCase(options, runtime, directory, item),
+    );
+
+    results.cases.push(result);
+    printCase(result);
+    await persist();
+  }
+
+  if (options.calibrate && !cancelled()) {
+    const selected =
+      controls && options.case
+        ? controls.filter((c) => c.caseId === options.case)
+        : controls;
+
+    results.calibration =
+      selected && options.case && selected.length === 0
+        ? {
+            status: 'unavailable',
+            reason: `No judge controls for case ${options.case}.`,
+          }
+        : await busy('calibration', () =>
+            calibrate(options, runtime, directory, cases, selected),
+          );
+    printCalibration(results.calibration);
+  }
+
+  results.cancelled = cancelled() || undefined;
+  await persist();
+}
+
+/**
+ * Runs the CLI: prints help, scaffolds a case (`--create`) or evaluates a
+ * suite. Sets `process.exitCode` to 2 on infrastructure failure and 130 when
+ * cancelled by SIGINT or SIGTERM.
+ * @param argv Arguments after the script name.
+ * @param context `cwd`: project directory (see `argumentsFor`); `transport`:
+ * optional replacement for spawning the agent CLI, for offline use.
+ * @returns The run directory and results; nothing for help or `--create`.
+ * @throws On invalid arguments, config or suite inputs, before any model call.
+ */
+export async function main(
+  argv = process.argv.slice(2),
+  {
+    cwd = process.cwd(),
+    transport,
+  }: { cwd?: string; transport?: Transport } = {},
+) {
+  const options = argumentsFor(argv, cwd);
+
+  if (options.help) {
+    console.log(USAGE);
+    return;
+  }
+
+  if (options.create) {
+    const created = await createCase(
+      path.join(options.suitesDir, options.skillName),
+      options.case!,
+    );
+
+    console.log(`Created ${created}`);
+    console.log(
+      `Edit prompt.md, expected.md and fixtures/, then run: skills-evals ${options.skillName} --case ${options.case} --model MODEL`,
+    );
+    return;
+  }
+
+  options.transport = transport;
+  const agent = getAgent(options.agent);
+  const suite = path.join(options.suitesDir, options.skillName);
+  const { previous, cliVersion } = await preflight(options, suite);
+
+  const started = Date.now();
+  const runId =
+    new Date().toISOString().replace(/[:.]/g, '-') + '-' + process.pid;
+  const directory = path.join(suite, 'artifacts', runId);
+
+  await fs.mkdir(directory, { recursive: true });
+  const cases = await loadCases(suite, options.skillName, agent.skillDir);
+
+  // Everything loads from the live sources; skill_hash and inputs_hash record
+  // which versions this run used.
+  options.checkCase = options.noChecks
+    ? undefined
+    : (await loadDeterministicChecksFor(suite))?.checkCase;
+  const controls = options.calibrate
+    ? await loadJudgeControls(suite, cases)
+    : null;
+  const results = await buildRunResults({
+    options,
+    agent,
+    runId,
+    cliVersion,
+    suite,
+    repo: cwd,
+    harness: HARNESS_VERSION,
+  });
+
+  const persist = async () => {
+    results.observed_settings = observedSettings(results);
+
+    if (previous) {
+      results.comparison = compareResults(previous, results);
+    }
+
+    await writeJSON(path.join(directory, 'results.json'), results);
+    await fs.writeFile(path.join(directory, 'report.md'), report(results));
+  };
+
+  const runtime = await fs.mkdtemp(
+    path.join(os.tmpdir(), 'skill-eval-runtime-'),
+  );
+
+  const cancellation = new AbortController();
+  const onInterrupt = () => cancellation.abort();
+
+  options.signal = cancellation.signal;
+  process.once('SIGINT', onInterrupt);
+  process.once('SIGTERM', onInterrupt);
+
+  try {
+    await agent.prepareRuntime(runtime);
+
+    printHeader(results, directory);
+    await persist();
+
+    await runSuite({
+      options,
+      runtime,
+      directory,
+      cases,
+      controls,
+      results,
+      persist,
+    });
+
+    printSummary(results, directory, Date.now() - started);
+
+    if (results.cancelled) {
+      process.exitCode = 130;
+    } else if (infrastructureFailure(results)) {
+      process.exitCode = 2;
+    }
+
+    return { directory, results };
+  } finally {
+    process.removeListener('SIGINT', onInterrupt);
+    process.removeListener('SIGTERM', onInterrupt);
+    await fs.rm(runtime, { recursive: true, force: true });
+  }
+}
+
+const HARNESS_VERSION = _harnessVersion();
+
+/**
+ * Merges config layers per key, least to most specific: the project file, the
+ * suite file, then the --config file (which must exist). Paths come from the
+ * project and --config files, then `flagPaths`; the suite file is located by
+ * them, so it cannot set paths.
+ * @returns The merged settings, the resolved paths, the project file and the
+ * file that supplied skill_dir.
+ */
+function _loadConfig(
+  cwd: string,
+  skillName: string,
+  explicit: string | undefined,
+  flagPaths: PathsConfig,
+) {
+  const projectFile = path.join(cwd, PROJECT_CONFIG_FILE);
+  const project = loadConfigFile(projectFile, { required: false, paths: true });
+  const custom = explicit
+    ? loadConfigFile(explicit, { required: true, paths: true })
+    : null;
+  const paths = {
+    skills: path.resolve(cwd, DEFAULT_PATHS.skills),
+    suites: path.resolve(cwd, DEFAULT_PATHS.suites),
+    grading: path.join(PACKAGE_ROOT, 'grading'),
+    ...project.paths,
+    ...custom?.paths,
+    ...flagPaths,
+  };
+  const suiteFile = path.join(paths.suites, skillName, SUITE_CONFIG_FILE);
+  const layers = [
+    { file: projectFile, execution: project.execution },
+    {
+      file: suiteFile,
+      execution: loadConfigFile(suiteFile, { required: false }).execution,
+    },
+    ...(custom ? [{ file: explicit!, execution: custom.execution }] : []),
+  ];
+  let config: ExecutionConfig = {};
+  let skillSource = '';
+
+  for (const { file, execution } of layers) {
+    if (execution.skill) {
+      skillSource = file;
+    }
+
+    config = { ...config, ...execution };
+  }
+
+  return { config, paths, projectFile, skillSource };
+}
+
+// Identifies the harness code by package name and version.
+function _harnessVersion() {
+  const pkg = JSON.parse(
+    readFileSync(path.join(PACKAGE_ROOT, 'package.json'), 'utf8'),
+  );
+
+  return `${pkg.name}@${pkg.version}`;
+}

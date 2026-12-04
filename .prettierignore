@@ -1,0 +1,10 @@
+node_modules/
+.pnpm-store/
+coverage/
+dist/
+**/artifacts/
+# Preserve fixture bytes and historical reports/specifications.
+**/cases/
+**/fixtures/
+**/private/
+pnpm-lock.yaml
