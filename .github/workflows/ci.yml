@@ -42,26 +42,6 @@ jobs:
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Check lint
-        run: pnpm lint
-
-      - name: Check dependency cycles
-        run: pnpm lint:deps
-
-      - name: Check formatting
-        run: pnpm format:check
-
-      - name: Check types
-        run: pnpm typecheck
-
-      - name: Run tests with full coverage
-        run: pnpm test:coverage
-
-      - name: Build
-        run: pnpm build
-
-      - name: Check CLI entry point
-        run: node dist/bin.js --help
-
-      - name: Check package contents
-        run: npm pack --dry-run
+      # Same command developers run locally; see `check` in package.json.
+      - name: Run checks
+        run: pnpm check

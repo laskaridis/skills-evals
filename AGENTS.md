@@ -6,7 +6,7 @@
   used from an external module. Never export something simply to facilitate testing as
   this creates a leaky abstraction.
 
-## Coding 
+## Coding
 
 - Prefix all functions private in a module by an underscore: `function _add(...)`.
 - Place all exported constructs first in a module file, first types, then constants,
@@ -18,7 +18,8 @@
 
 ## Validation
 
-- **ALWAYS** Run `pnpm check` before signing-off work.
+- **ALWAYS** Run `pnpm check` before signing-off work. It only verifies, exactly as CI does.
+  Run `pnpm fix` first to apply lint and format fixes.
 
 ## Documentation
 

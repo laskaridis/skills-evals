@@ -46,7 +46,8 @@
     "lint:deps": "depcruise --config .dependency-cruiser.mjs src tests",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
-    "check": "pnpm lint:fix && pnpm format && pnpm lint && pnpm lint:deps && pnpm typecheck && pnpm test:coverage && pnpm build"
+    "fix": "pnpm lint:fix && pnpm format",
+    "check": "pnpm lint && pnpm lint:deps && pnpm format:check && pnpm typecheck && pnpm test:coverage && pnpm build && node dist/bin.js --help && npm pack --dry-run"
   },
   "dependencies": {
     "@commander-js/extra-typings": "~15.1.0",
