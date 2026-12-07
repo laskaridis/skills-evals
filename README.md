@@ -313,7 +313,8 @@ process, for example in offline tests.
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm check                         # lint, format, deps, types, tests (100% coverage), build
+pnpm fix                           # apply lint and format fixes
+pnpm check                         # verify exactly as CI does: lint, deps, format, types, tests (100% coverage), build, package
 pnpm eval SKILL --model MODEL      # run the CLI from source (cwd is this package)
 ```
 
