@@ -17,6 +17,12 @@ import { readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  Command,
+  type CommanderError,
+  InvalidArgumentError,
+  Option,
+} from '@commander-js/extra-typings';
 import { createCase, loadCases } from './cases.ts';
 import { calibrate } from './calibration.ts';
 import { loadJudgeControls } from './controls.ts';
@@ -28,7 +34,6 @@ import {
   type PathsConfig,
 } from './config.ts';
 import { loadDeterministicChecksFor } from './checks.ts';
-import type { AgentName } from './agents.ts';
 import { AGENT_NAMES, DEFAULT_AGENT, getAgent } from './agents.ts';
 import { writeJSON } from './utils.ts';
 import {
@@ -78,9 +83,6 @@ const DEFAULT_PATHS = {
   suites: path.join('evals', 'skills'),
 };
 
-const USAGE =
-  'skills-evals SKILL [--model MODEL] [--config FILE] [--agent codex|claude] [--skill DIR | --no-skill] [--no-checks] [--case CASE_ID] [--judge-model MODEL] [--reasoning high] [--judge-reasoning high] [--compare RESULTS.json] [--calibrate] [--skills-dir DIR] [--suites-dir DIR] [--grading-dir DIR]\n       skills-evals SKILL --case CASE_ID --create [--suites-dir DIR]';
-
 /**
  * Parses CLI arguments into run options. Each execution setting comes from
  * the most specific source that sets it: CLI flag, `--config FILE`,
@@ -94,90 +96,9 @@ const USAGE =
  * @throws When arguments or a config file are invalid, or no model is set.
  */
 export function argumentsFor(argv: string[], cwd = process.cwd()): RunOptions {
-  const options = { calibrate: false } as RunOptions;
-  const flagPaths: PathsConfig = {};
-  const pathNames: Record<string, keyof PathsConfig> = {
-    '--skills-dir': 'skills',
-    '--suites-dir': 'suites',
-    '--grading-dir': 'grading',
-  };
-  const names: Record<
-    string,
-    | 'skill'
-    | 'model'
-    | 'judgeModel'
-    | 'reasoning'
-    | 'judgeReasoning'
-    | 'compare'
-    | 'case'
-    | 'config'
-  > = {
-    '--skill': 'skill',
-    '--model': 'model',
-    '--judge-model': 'judgeModel',
-    '--reasoning': 'reasoning',
-    '--judge-reasoning': 'judgeReasoning',
-    '--compare': 'compare',
-    '--case': 'case',
-    '--config': 'config',
-  };
-
-  if (argv[0] && !argv[0].startsWith('--')) {
-    options.skillName = argv[0];
-  }
-
-  for (let i = options.skillName ? 1 : 0; i < argv.length; i++) {
-    const arg = argv[i];
-
-    if (arg === '--calibrate') {
-      options.calibrate = true;
-      continue;
-    }
-
-    if (arg === '--no-skill') {
-      options.noSkill = true;
-      continue;
-    }
-
-    if (arg === '--no-checks') {
-      options.noChecks = true;
-      continue;
-    }
-
-    if (arg === '--create') {
-      options.create = true;
-      continue;
-    }
-
-    if (arg === '--help') {
-      options.help = true;
-      continue;
-    }
-
-    if (arg === '--agent') {
-      const value = argv[++i];
-
-      if (!AGENT_NAMES.includes(value as AgentName)) {
-        throw new Error(
-          `Unknown --agent: ${value}; use ${AGENT_NAMES.join(', ')}`,
-        );
-      }
-
-      options.agent = value as AgentName;
-      continue;
-    }
-
-    if (pathNames[arg] && argv[i + 1] && !argv[i + 1].startsWith('--')) {
-      flagPaths[pathNames[arg]] = path.resolve(cwd, argv[++i]);
-      continue;
-    }
-
-    if (!names[arg] || !argv[i + 1] || argv[i + 1].startsWith('--')) {
-      throw new Error(`Invalid/missing argument: ${arg}`);
-    }
-
-    options[names[arg]] = argv[++i];
-  }
+  const { options: parsed, flagPaths } = _parseArguments(argv, cwd);
+  // Config layering below fills the required fields that flags leave unset.
+  const options = parsed as RunOptions;
 
   if (options.help) {
     return options;
@@ -187,15 +108,8 @@ export function argumentsFor(argv: string[], cwd = process.cwd()): RunOptions {
     throw new Error('A skill name is required; use --help');
   }
 
-  if (
-    options.skillName &&
-    !/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(options.skillName)
-  ) {
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(options.skillName)) {
     throw new Error('Unsafe skill name');
-  }
-
-  if (options.noSkill && options.skill) {
-    throw new Error('--no-skill and --skill are mutually exclusive');
   }
 
   if (options.config) {
@@ -348,7 +262,7 @@ export async function main(
   const options = argumentsFor(argv, cwd);
 
   if (options.help) {
-    console.log(USAGE);
+    console.log(_buildProgram().helpInformation());
     return;
   }
 
@@ -451,6 +365,113 @@ export async function main(
 }
 
 const HARNESS_VERSION = _harnessVersion();
+
+/**
+ * A flag value, trimmed: rejects a blank value and a missing value that
+ * swallowed the next flag.
+ */
+function _flagValue(value: string) {
+  const trimmed = value.trim();
+
+  if (trimmed === '' || trimmed.startsWith('--')) {
+    throw new InvalidArgumentError('Value is missing.');
+  }
+
+  return trimmed;
+}
+
+/** Builds the commander program describing the CLI flags. */
+function _buildProgram() {
+  const value = <Flags extends string>(flags: Flags, description: string) =>
+    new Option(flags, description).argParser(_flagValue);
+
+  return new Command()
+    .name('skills-evals')
+    .usage('SKILL [options]')
+    .description(
+      'Evaluate an agent skill on repeatable cases.\nCreate a case: skills-evals SKILL --case CASE_ID --create',
+    )
+    .argument('[skill]', 'name of the skill and its suite')
+    .addOption(value('--model <model>', 'agent model'))
+    .addOption(value('--config <file>', 'config file'))
+    .addOption(
+      new Option('--agent <agent>', 'agent to run').choices(AGENT_NAMES),
+    )
+    .addOption(value('--skill <dir>', 'skill directory to install'))
+    .option('--no-skill', 'run without the skill')
+    .option('--no-checks', 'skip the suite checks')
+    .addOption(value('--case <id>', 'run (or create) only this case'))
+    .addOption(value('--judge-model <model>', 'judge model'))
+    .addOption(value('--reasoning <effort>', 'agent reasoning effort'))
+    .addOption(value('--judge-reasoning <effort>', 'judge reasoning effort'))
+    .addOption(value('--compare <file>', 'results file to compare against'))
+    .option('--calibrate', 'calibrate the judge with its controls')
+    .option('--create', 'scaffold the case given by --case')
+    .addOption(value('--skills-dir <dir>', 'directory holding the skills'))
+    .addOption(value('--suites-dir <dir>', 'directory holding the suites'))
+    .addOption(value('--grading-dir <dir>', 'directory holding grading files'))
+    .option('--help', 'show this help')
+    .helpOption(false)
+    .allowExcessArguments(false)
+    .exitOverride()
+    .configureOutput({ writeErr: () => {} });
+}
+
+/** Parses the flags into run options and the path overrides they carry. */
+function _parseArguments(argv: string[], cwd: string) {
+  const program = _buildProgram();
+  const given = new Set<string>();
+
+  for (const name of ['skill', 'no-skill']) {
+    program.on(`option:${name}`, () => given.add(name));
+  }
+
+  try {
+    program.parse(argv, { from: 'user' });
+  } catch (error) {
+    // exitOverride makes commander throw only CommanderError.
+    throw new Error((error as CommanderError).message.replace(/^error: /, ''), {
+      cause: error,
+    });
+  }
+
+  if (given.size === 2) {
+    throw new Error('--no-skill and --skill are mutually exclusive');
+  }
+
+  const flags = program.opts();
+  const flagPaths: PathsConfig = {};
+
+  for (const [flag, key] of [
+    ['skillsDir', 'skills'],
+    ['suitesDir', 'suites'],
+    ['gradingDir', 'grading'],
+  ] as const) {
+    if (flags[flag]) {
+      flagPaths[key] = path.resolve(cwd, flags[flag]);
+    }
+  }
+
+  const options = {
+    skillName: program.args[0],
+    agent: flags.agent,
+    model: flags.model,
+    config: flags.config,
+    skill: typeof flags.skill === 'string' ? flags.skill : undefined,
+    noSkill: flags.skill === false || undefined,
+    noChecks: flags.checks === false || undefined,
+    case: flags.case,
+    judgeModel: flags.judgeModel,
+    reasoning: flags.reasoning,
+    judgeReasoning: flags.judgeReasoning,
+    compare: flags.compare,
+    calibrate: flags.calibrate === true,
+    create: flags.create,
+    help: flags.help,
+  } satisfies Partial<RunOptions>;
+
+  return { options, flagPaths };
+}
 
 /**
  * Merges config layers per key, least to most specific: the project file, the

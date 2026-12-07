@@ -64,6 +64,18 @@ test('arguments resolve defaults and all supported overrides', async (t) => {
   assert.equal(help.help, true);
 });
 
+test('flags accept the --flag=value form', async (t) => {
+  // Given
+  const root = await temporary(t);
+
+  // When
+  const options = argumentsFor(['plan', '--model=m', '--case=c'], root);
+
+  // Then
+  assert.equal(options.model, 'm');
+  assert.equal(options.case, 'c');
+});
+
 test('no-skill flag selects a suite without resolving a skill directory', async (t) => {
   // Given
   const root = await temporary(t);
@@ -528,9 +540,40 @@ for (const flag of ['--skills-dir', '--suites-dir', '--grading-dir']) {
     const act = () => argumentsFor(['plan', '--model', 'm', flag], root);
 
     // Then
-    assert.throws(act, new RegExp(`Invalid/missing argument: ${flag}`));
+    assert.throws(act, new RegExp(`option .${flag} <dir>. argument missing`));
   });
 }
+
+for (const flag of ['--case', '--skill', '--reasoning', '--skills-dir']) {
+  for (const value of ['', '   ', '\t\n']) {
+    test(`${flag} rejects the blank value ${JSON.stringify(value)}`, async (t) => {
+      // Given
+      const root = await temporary(t);
+
+      // When
+      const act = () =>
+        argumentsFor(['plan', '--model', 'm', flag, value], root);
+
+      // Then
+      assert.throws(act, /Value is missing/);
+    });
+  }
+}
+
+test('flag values are trimmed', async (t) => {
+  // Given
+  const root = await temporary(t);
+
+  // When
+  const options = argumentsFor(
+    ['plan', '--model', '  m  ', '--case', ' c '],
+    root,
+  );
+
+  // Then
+  assert.equal(options.model, 'm');
+  assert.equal(options.case, 'c');
+});
 
 test('suite config cannot set paths', async (t) => {
   // Given
@@ -664,9 +707,10 @@ test('CLI exposes help, rejects removed self-test and missing model', () => {
 
     if (args[0] === '--help') {
       assert.ok(!result.stdout.includes('--self-test'));
-      assert.match(result.stdout, /\[--skill DIR \| --no-skill\]/);
-      assert.match(result.stdout, /\[--no-checks\]/);
-      assert.match(result.stdout, /\[--config FILE\]/);
+      assert.match(result.stdout, /--skill <dir>/);
+      assert.match(result.stdout, /--no-skill/);
+      assert.match(result.stdout, /--no-checks/);
+      assert.match(result.stdout, /--config <file>/);
     }
   }
 });
