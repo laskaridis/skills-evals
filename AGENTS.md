@@ -2,7 +2,7 @@
 
 ## Design
 
-- Exported structures are part of the publused API of a module. Export anything that is
+- Exported structures are part of the published API of a module. Export anything that is
   used from an external module. Never export something simply to facilitate testing as
   this creates a leaky abstraction.
 
@@ -13,8 +13,8 @@
   then functions.
 - Phrase names of functions that return boolean results (including type guards) as
   a question using prefixes such as "is", "has". Example: `isValidForm(...)`, `hasValidInput(...)`.
-- When adding dependencies, allways update pnpm-lock.yaml through `pnpm install`. Never
-  edit manually.
+- When adding dependencies, always update `pnpm-lock.yaml`through `pnpm install`.
+  Never edit manually.
 
 ## Validation
 
@@ -24,8 +24,8 @@
 ## Documentation
 
 - Use simple language and keep documents concise and short. No fluff or walls of text
-  allowed. Use the least amount of text to convey the neccessary information.
-- All moduels must have a comment on top of the file (before imports) that explains
+  allowed. Use the least amount of text to convey the necessary information.
+- All modules must have a comment on top of the file (before imports) that explains
   the modules purpose and responsibilities.
 - Exported structures (classes, functions, types, etc) are part of the published API
   and must be documented using JDoc. Focus on intent and use, for instance: mention
