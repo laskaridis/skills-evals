@@ -6,13 +6,15 @@
   used from an external module. Never export something simply to facilitate testing as
   this creates a leaky abstraction.
 
-## Code style
+## Coding 
 
 - Prefix all functions private in a module by an underscore: `function _add(...)`.
 - Place all exported constructs first in a module file, first types, then constants,
   then functions.
 - Phrase names of functions that return boolean results (including type guards) as
   a question using prefixes such as "is", "has". Example: `isValidForm(...)`, `hasValidInput(...)`.
+- When adding dependencies, allways update pnpm-lock.yaml through `pnpm install`. Never
+  edit manually.
 
 ## Validation
 
