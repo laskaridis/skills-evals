@@ -1,10 +1,6 @@
 /**
- * Runs one case from setup to result.
- *
- * Responsibilities:
- * - set up an isolated workspace
- * - invoke the agent, then the deterministic checks and the judge
- * - archive the workspace and write `result.json`
+ * Runs one case in an isolated workspace: agent, deterministic checks, judge,
+ * then archives the workspace and writes `result.json`.
  *
  * @module
  */
@@ -14,21 +10,13 @@ import type { CheckCase, CheckResult } from './checks.ts';
 import * as fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import {
-  archiveWorkspace,
-  copyTree,
-  exactKeys,
-  files,
-  gitInit,
-  nonempty,
-  readablePath,
-  snapshot,
-  writeJSON,
-  type Snapshot,
-} from './utils.ts';
+import { writeJSON, type Snapshot } from './utils.ts';
+import { archiveWorkspace } from './workspace.ts';
 import { getAgent } from './agents.ts';
+import { prepareWorkspace, workspaceContents } from './case-workspace.ts';
 import { invoke, type Execution } from './execution.ts';
 import { judge, type JudgeOptions, type JudgeResult } from './judging.ts';
+import { runChecks } from './run-checks.ts';
 
 /** Settings for running one case. */
 export interface CaseOptions extends JudgeOptions {
@@ -52,6 +40,12 @@ export interface CaseResult {
   harness_error?: string;
 }
 
+/**
+ * Runs `item` once and resolves to its result. Setup, agent, check and judge
+ * failures are recorded in the result (statuses, `harness_error`), not thrown. Writes the archived
+ * workspace and `result.json` under `runDirectory/<case id>`, and always removes
+ * the temporary workspace.
+ */
 export async function runCase(
   options: CaseOptions,
   runtime: string,
@@ -60,6 +54,7 @@ export async function runCase(
 ): Promise<CaseResult> {
   const agent = getAgent(options.agent);
   const directory = path.join(runDirectory, item.id);
+  const skillPath = `${agent.skillDir}/${options.skillName}`;
 
   await fs.mkdir(directory, { recursive: true });
   const workspace = await fs.mkdtemp(
@@ -92,60 +87,29 @@ export async function runCase(
     }
 
     checksRan = true;
+    const { checks, error } = await runChecks(options.checkCase, {
+      caseId: item.id,
+      workspace,
+      initialSnapshot: initial,
+      finalResponse,
+    });
 
-    try {
-      const value = await options.checkCase({
-        caseId: item.id,
-        workspace,
-        initialSnapshot: initial,
-        finalResponse,
-      });
+    result.checks = checks;
 
-      if (
-        !exactKeys(value, ['status', 'failures']) ||
-        !['pass', 'fail'].includes(value.status) ||
-        !Array.isArray(value.failures) ||
-        !value.failures.every(nonempty) ||
-        (value.status === 'pass' && value.failures.length) ||
-        (value.status === 'fail' && !value.failures.length)
-      ) {
-        throw new Error(
-          'checkCase must return { status: pass|fail, failures: string[] } with consistent status',
-        );
-      }
-
-      result.checks = value;
-    } catch (error: any) {
-      result.checks = {
-        status: 'error',
-        failures: [error.stack ?? error.message],
-      };
-      result.harness_error = `Validator error: ${error.message}`;
+    if (error) {
+      result.harness_error = error;
     }
   };
 
   try {
-    if (!options.noSkill) {
-      await copyTree(
-        options.skill,
-        path.join(workspace, agent.skillDir, options.skillName),
-      );
-    }
-
-    for (const file of item.fixtureFiles) {
-      const to = path.join(workspace, file);
-
-      await fs.mkdir(path.dirname(to), { recursive: true });
-      await fs.copyFile(path.join(item.fixtures, file), to);
-    }
-
-    gitInit(workspace);
-    initial = await snapshot(workspace);
-    const inputFiles = await _workspaceContents(
+    initial = await prepareWorkspace(
       workspace,
-      options.skillName,
-      agent.skillDir,
+      item,
+      options.noSkill
+        ? undefined
+        : { source: options.skill, target: skillPath },
     );
+    const inputFiles = await workspaceContents(workspace, skillPath);
     const prompt = options.noSkill
       ? item.prompt
       : agent.skillPrompt(options.skillName, item.prompt);
@@ -179,11 +143,7 @@ export async function runCase(
         input_files: inputFiles,
         prompt: item.prompt,
         final_response: finalResponse,
-        workspace_files: await _workspaceContents(
-          workspace,
-          options.skillName,
-          agent.skillDir,
-        ),
+        workspace_files: await workspaceContents(workspace, skillPath),
         deterministic_checks: result.checks,
       },
     );
@@ -206,27 +166,4 @@ export async function runCase(
       await fs.rm(workspace, { recursive: true, force: true });
     }
   }
-}
-
-// Text and coding skills can edit any fixture. The optional suite validator owns
-// protected-input and output-path rules; the harness has no plan-specific paths.
-async function _workspaceContents(
-  workspace: string,
-  skill: string,
-  skillDir: string,
-) {
-  const contents: Record<string, string> = {};
-  const installed = `${skillDir}/${skill}/`;
-
-  for (const file of await files(workspace)) {
-    if (file.startsWith(installed)) {
-      continue;
-    }
-
-    contents[file] = (await readablePath(workspace, file))
-      ? await fs.readFile(path.join(workspace, file), 'utf8')
-      : '[non-regular or unsafe artifact]';
-  }
-
-  return contents;
 }

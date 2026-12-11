@@ -17,7 +17,7 @@ export type {
 
 export type { Snapshot } from './lib/utils.ts';
 
-export type { RunOptions } from './lib/cli.ts';
+export type { RunOptions } from './lib/arguments.ts';
 
 export type { RunResults } from './lib/results.ts';
 

@@ -1,9 +1,6 @@
 /**
- * Checks the judge against known answers.
- *
- * Responsibilities:
- * - judge each control specimen of a suite
- * - compare the verdicts with the expected ones
+ * Checks the judge against known answers by judging each control specimen of a
+ * suite and comparing the verdicts with the expected ones.
  *
  * @module
  */
@@ -30,6 +27,16 @@ export interface CalibrationResult {
   }[];
 }
 
+/**
+ * Judges every control and compares its verdicts with the expected ones.
+ * @param options Judge settings.
+ * @param runtime Runtime directory passed to the judge.
+ * @param runDirectory Run output directory; judge output goes under calibration/<control>.
+ * @param cases The suite's cases; every control's case must be among them.
+ * @param controls The suite's controls, or null when it has none.
+ * @returns 'unavailable' without controls, otherwise the per-control results.
+ * Never throws: a failure yields 'harness_error' with the controls judged so far.
+ */
 export async function calibrate(
   options: JudgeOptions,
   runtime: string,

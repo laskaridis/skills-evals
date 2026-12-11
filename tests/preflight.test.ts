@@ -1,9 +1,10 @@
-import type { RunOptions } from '../src/lib/cli.ts';
+import type { RunOptions } from '../src/lib/arguments.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { preflight } from '../src/lib/preflight.ts';
-import { fakeCodex, put, temporary } from './helpers.ts';
+import { fakeCodex } from './fake-clis.ts';
+import { put, temporary } from './helpers.ts';
 
 async function environment(t: import('vitest').TestContext) {
   const root = await temporary(t);

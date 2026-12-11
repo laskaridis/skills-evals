@@ -1,11 +1,13 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import type { Control } from '../src/lib/controls.ts';
-import type { TransportCall } from './helpers.ts';
+import type { TransportCall } from './fake-transport.ts';
 import type { CaseDefinition } from '../src/lib/cases.ts';
 import type { RunResults } from '../src/lib/results.ts';
-import { runSuite, type RunOptions } from '../src/lib/cli.ts';
-import { fixture, fakeTransport } from './helpers.ts';
+import type { RunOptions } from '../src/lib/arguments.ts';
+import { runSuite } from '../src/lib/suite-run.ts';
+import { fakeTransport } from './fake-transport.ts';
+import { fixture } from './helpers.ts';
 
 async function suiteRun(
   t: import('vitest').TestContext,

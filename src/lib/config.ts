@@ -1,11 +1,6 @@
 /**
- * Owns the YAML run configuration files: the project file
+ * Reads and validates the YAML run configuration files: the project file
  * (`skills-evals.config.yml`), each suite's `config.yml` and `--config FILE`.
- *
- * Responsibilities:
- * - read and validate a config file
- * - map its execution settings to run option names
- * - resolve its paths relative to the file
  *
  * @module
  */
@@ -13,7 +8,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parse } from 'yaml';
-import { AGENT_NAMES, type AgentName } from './agents.ts';
+import { AGENT_NAMES } from './agents.ts';
+import type { AgentName } from './agents/agent.ts';
 import { nonempty, object } from './utils.ts';
 
 /**
@@ -166,7 +162,6 @@ function _pathsConfig(
   return config;
 }
 
-// Parses the file; null when it is missing and not required, or empty.
 function _readConfigFile(file: string, required: boolean): unknown {
   let text: string;
 

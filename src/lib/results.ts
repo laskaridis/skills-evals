@@ -1,23 +1,18 @@
 /**
- * Defines the results format of a run, as saved in `results.json`.
- *
- * Responsibilities:
- * - describe what a results file records
- * - create the initial results of a run, hashing its live inputs
- * - validate previously saved results
+ * Defines the results format of a run, as saved in `results.json`: creates the
+ * initial results of a run and validates previously saved ones.
  *
  * @module
  */
 
-import type { Agent } from './agents.ts';
+import type { Agent } from './agents/agent.ts';
 import type { CaseResult } from './run-case.ts';
-import type { Comparison } from './reporting.ts';
+import type { Comparison } from './comparison.ts';
 import type { CalibrationResult } from './calibration.ts';
-import * as fs from 'node:fs/promises';
-import path from 'node:path';
-import { gitState, object, sha, snapshot, type JsonRecord } from './utils.ts';
+import { object, type JsonRecord } from './utils.ts';
+import { gitState } from './git.ts';
+import { hashInputs, hashSkill } from './run-inputs.ts';
 import { TIMEOUT, type ExecutionOptions } from './execution.ts';
-import { CHECKS_FILES } from './checks.ts';
 
 /**
  * Persisted result of a run. `format_version` must equal `RESULTS_VERSION`;
@@ -68,9 +63,6 @@ export interface RunResultsSource {
   harness: string;
 }
 
-/** Version of the results format that this harness writes and accepts. */
-export const RESULTS_VERSION = 3;
-
 /**
  * Creates the results of a run before any case has run. Reads the skill, grading
  * and suite files to record their hashes.
@@ -86,12 +78,8 @@ export async function buildRunResults({
   repo,
   harness,
 }: RunResultsSource): Promise<RunResults> {
-  const skillHash = options.noSkill
-    ? 'none'
-    : sha(JSON.stringify(await _hashTree(options.skill)));
-  const inputsHash = sha(
-    JSON.stringify(await _inputsSnapshot(suite, options.grading)),
-  );
+  const skillHash = options.noSkill ? 'none' : await hashSkill(options.skill);
+  const inputsHash = await hashInputs(suite, options.grading);
 
   return {
     format_version: RESULTS_VERSION,
@@ -155,57 +143,4 @@ export function normalizeResults(value: unknown): RunResults {
   return value as RunResults;
 }
 
-const SUITE_FILES = [...CHECKS_FILES, 'README.md'];
-
-// Hashes the live sources a run depends on, with the same rejection of
-// non-regular files that copying them would apply.
-async function _hashTree(
-  root: string,
-  prefix = '',
-): Promise<Record<string, string>> {
-  const hashes: Record<string, string> = {};
-
-  for (const [file, hash] of Object.entries(await snapshot(root))) {
-    if (hash === 'NON_REGULAR_FILE') {
-      throw new Error(`Non-regular input file: ${path.join(root, file)}`);
-    }
-
-    hashes[prefix + file] = hash;
-  }
-
-  return hashes;
-}
-
-async function _inputsSnapshot(
-  suite: string,
-  grading: string,
-): Promise<Record<string, string>> {
-  const controls = path.join(suite, 'judge-controls');
-  const hashes = {
-    ...(await _hashTree(grading, 'grading/')),
-    ...(await _hashTree(path.join(suite, 'cases'), 'cases/')),
-    // judge-controls/ is optional.
-    ...(await fs.access(controls).then(
-      () => _hashTree(controls, 'judge-controls/'),
-      () => ({}),
-    )),
-  };
-
-  for (const name of SUITE_FILES) {
-    try {
-      const file = path.join(suite, name);
-
-      if (!(await fs.lstat(file)).isFile()) {
-        throw new Error(`Expected ordinary suite file: ${file}`);
-      }
-
-      hashes[`suite/${name}`] = sha(await fs.readFile(file));
-    } catch (error: any) {
-      if (error.code !== 'ENOENT') {
-        throw error;
-      }
-    }
-  }
-
-  return hashes;
-}
+const RESULTS_VERSION = 3;

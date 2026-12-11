@@ -1,17 +1,22 @@
 /**
- * Shared helpers for files, hashing, JSON and Git used across the harness.
- * Some are part of the public API for suite check hooks.
+ * Shared helpers for hashing, JSON, value checks and file trees. Some are part
+ * of the public API for suite check hooks.
  *
  * @module
  */
 
-import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs/promises';
 import path from 'node:path';
 
 /** JSON from agent CLI traces and historical results is validated at runtime. */
 export type JsonRecord = Record<string, any>;
+
+/**
+ * Workspace file snapshot: relative path to the SHA-256 hash of the file's
+ * content, or 'NON_REGULAR_FILE' for non-regular entries.
+ */
+export type Snapshot = Record<string, string>;
 
 /** Returns the hex SHA-256 digest of `data`. */
 export const sha = (data: string | Buffer) =>
@@ -54,7 +59,12 @@ export async function optionalStat(file: string) {
   }
 }
 
-// Do not follow links: inputs and artifacts must be ordinary files inside their root.
+/**
+ * Lists every non-directory entry under `root` as a sorted POSIX path relative
+ * to `root`. Links are listed, not followed, since inputs and artifacts must be
+ * ordinary files inside their root. The root `.git` is skipped unless
+ * `includeGit` is set.
+ */
 export async function files(
   root: string,
   prefix = '',
@@ -82,12 +92,6 @@ export async function files(
 }
 
 /**
- * Workspace file snapshot: relative path to the SHA-256 hash of the file's
- * content, or 'NON_REGULAR_FILE' for non-regular entries.
- */
-export type Snapshot = Record<string, string>;
-
-/**
  * Hashes every entry under `root` without following links. Compare a snapshot
  * taken before and after a run to find changed, added and removed files.
  */
@@ -104,99 +108,6 @@ export async function snapshot(root: string): Promise<Snapshot> {
   }
 
   return result;
-}
-
-export async function copyTree(
-  source: string,
-  destination: string,
-): Promise<void> {
-  if (!(await fs.lstat(source)).isDirectory()) {
-    throw new Error(`Expected ordinary directory: ${source}`);
-  }
-
-  await fs.mkdir(destination, { recursive: true });
-
-  for (const entry of await fs.readdir(source, { withFileTypes: true })) {
-    if (entry.name === '.git') {
-      continue;
-    }
-
-    const from = path.join(source, entry.name);
-    const to = path.join(destination, entry.name);
-
-    if (entry.isDirectory()) {
-      await copyTree(from, to);
-    } else if (entry.isFile()) {
-      await fs.copyFile(from, to);
-    } else {
-      throw new Error(`Non-regular input file: ${from}`);
-    }
-  }
-}
-
-export async function archiveWorkspace(
-  source: string,
-  directory: string,
-  label: string,
-) {
-  const destination = path.join(directory, label);
-  const manifest: Record<
-    string,
-    { type: string; sha256?: string; target?: string | null }
-  > = {};
-
-  await fs.mkdir(destination, { recursive: true });
-
-  for (const file of await files(source)) {
-    const from = path.join(source, file);
-    const stat = await fs.lstat(from);
-
-    if (stat.isFile()) {
-      const to = path.join(destination, file);
-
-      await fs.mkdir(path.dirname(to), { recursive: true });
-      await fs.copyFile(from, to);
-      manifest[file] = { type: 'file', sha256: sha(await fs.readFile(from)) };
-    } else {
-      // Preserve evidence without following or recreating links in the archive.
-      manifest[file] = {
-        type: stat.isSymbolicLink() ? 'symlink' : 'other',
-        target: stat.isSymbolicLink() ? await fs.readlink(from) : null,
-      };
-    }
-  }
-
-  await writeJSON(path.join(directory, `${label}.manifest.json`), manifest);
-}
-
-export function gitInit(cwd: string) {
-  const result = spawnSync('git', ['init', '--quiet'], {
-    cwd,
-    encoding: 'utf8',
-  });
-
-  if (result.status !== 0) {
-    throw new Error(`git init: ${result.stderr || result.error}`);
-  }
-}
-
-// Records the commit and whether the tree has uncommitted changes; nulls when
-// the directory is not a Git checkout.
-export function gitState(cwd: string) {
-  const head = spawnSync('git', ['rev-parse', 'HEAD'], {
-    cwd,
-    encoding: 'utf8',
-  });
-  const status = spawnSync('git', ['status', '--porcelain'], {
-    cwd,
-    encoding: 'utf8',
-  });
-
-  if (head.status !== 0 || status.status !== 0) {
-    return { commit: null, dirty: null };
-  }
-
-  return { commit: head.stdout.trim(), dirty: status.stdout.trim() !== '' };
 }
 
 /**

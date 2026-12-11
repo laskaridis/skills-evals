@@ -1,9 +1,6 @@
 /**
- * Fails a run early, before any paid model call.
- *
- * Responsibilities:
- * - validate settings, cases, checks, controls, baseline and skill
- * - confirm the agent CLI is available
+ * Fails a run early, before any paid model call, by validating its settings,
+ * cases, checks, controls, baseline, skill and agent CLI.
  *
  * @module
  */
@@ -15,7 +12,8 @@ import { loadJudgeControls } from './controls.ts';
 import { loadDeterministicChecksFor } from './checks.ts';
 import { readJSON } from './utils.ts';
 import { normalizeResults, type RunResults } from './results.ts';
-import { getAgent, type AgentName } from './agents.ts';
+import { getAgent } from './agents.ts';
+import type { AgentName } from './agents/agent.ts';
 
 /** The settings validated before a run. */
 export interface PreflightOptions {
@@ -33,38 +31,19 @@ export interface PreflightOptions {
   compare?: string;
 }
 
+/** What preflight resolved: the suite's cases, the baseline and the agent CLI version. */
 export interface Preflight {
   definedCases: Awaited<ReturnType<typeof loadCases>>;
   previous: RunResults | null;
   cliVersion: string;
 }
 
-// Reads and validates a previous results file; null when none is given.
-async function loadBaseline(file: string | undefined) {
-  if (!file) {
-    return null;
-  }
-
-  const previous = await readJSON<RunResults>(file);
-
-  normalizeResults(previous);
-
-  return previous;
-}
-
-// copyTree performs the remaining nonregular-file validation, before execution.
-async function validateSkillDir(skill: string) {
-  const stat = await fs.lstat(skill);
-
-  if (
-    !stat.isDirectory() ||
-    !(await fs.lstat(path.join(skill, 'SKILL.md'))).isFile()
-  ) {
-    throw new Error('Skill requires an ordinary directory and SKILL.md');
-  }
-}
-
-// Resolves every case, hook, baseline, control, and tool before any model call.
+/**
+ * Resolves every case, hook, baseline, control and tool a run needs.
+ * @param options The run settings.
+ * @param suite Path to the suite directory.
+ * @throws When any of them is invalid or the agent CLI is unavailable.
+ */
 export async function preflight(
   options: PreflightOptions,
   suite: string,
@@ -92,11 +71,35 @@ export async function preflight(
     await loadJudgeControls(suite, definedCases);
   }
 
-  const previous = await loadBaseline(options.compare);
+  const previous = await _loadBaseline(options.compare);
 
   if (!options.noSkill) {
-    await validateSkillDir(options.skill);
+    await _validateSkillDir(options.skill);
   }
 
   return { definedCases, previous, cliVersion: agent.version() };
+}
+
+async function _loadBaseline(file: string | undefined) {
+  if (!file) {
+    return null;
+  }
+
+  const previous = await readJSON<RunResults>(file);
+
+  normalizeResults(previous);
+
+  return previous;
+}
+
+// copyTree performs the remaining nonregular-file validation, before execution.
+async function _validateSkillDir(skill: string) {
+  const stat = await fs.lstat(skill);
+
+  if (
+    !stat.isDirectory() ||
+    !(await fs.lstat(path.join(skill, 'SKILL.md'))).isFile()
+  ) {
+    throw new Error('Skill requires an ordinary directory and SKILL.md');
+  }
 }

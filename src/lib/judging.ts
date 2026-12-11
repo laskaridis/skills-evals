@@ -1,9 +1,6 @@
 /**
- * Grades evidence against requirements with an independent judge agent.
- *
- * Responsibilities:
- * - isolate the judge in a throwaway workspace
- * - reject replies that are invalid, or runs that modified their inputs
+ * Grades evidence against requirements with an independent, read-only judge
+ * agent in a throwaway workspace, and validates its reply.
  *
  * @module
  */
@@ -15,11 +12,11 @@ import path from 'node:path';
 import {
   exactKeys,
   nonempty,
-  gitInit,
   snapshot,
   writeJSON,
   type JsonRecord,
 } from './utils.ts';
+import { gitInit } from './git.ts';
 import {
   invoke,
   type Execution,
@@ -143,7 +140,7 @@ export async function judge(
     try {
       finding = JSON.parse(execution.final_response);
     } catch {
-      /* local validation below */
+      /* invalid JSON is rejected as an invalid finding below */
     }
 
     if (!_isValidJudgeFinding(finding, requirements)) {
@@ -162,13 +159,8 @@ export async function judge(
   }
 }
 
-/** The judge's reply, as defined by quality.schema.json. */
 type JudgeReply = { findings: JudgeVerdict[] };
 
-// Type guard for a judge's parsed JSON reply: true only if `value` has exactly a
-// `findings` array with one entry per requirement id (no duplicates, none missing
-// or extra), each with exactly `id`, `status` and a non-empty `evidence` array of
-// non-blank strings.
 function _isValidJudgeFinding(
   value: unknown,
   requirements: Requirement[],

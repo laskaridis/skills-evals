@@ -4,7 +4,7 @@ The harness runs a skill against fixture cases with an agent CLI (Codex by defau
 or Claude via `--agent`), then grades
 the outcome with a separate judge invocation of the same CLI. Agent-specific
 behaviour (arguments, skill directory and prompt, trace parsing, runtime
-isolation) lives in `src/lib/agents.ts`. It produces a self-contained
+isolation) lives in `src/lib/agents/`, one module per agent. It produces a self-contained
 artifact directory per run. There is no aggregate score or release gate; one
 run per case is exploratory.
 
@@ -36,9 +36,9 @@ Package:
 
 ```
 src/bin.ts               Executable entry (`skills-evals`)
-src/lib/cli.ts           Argument and config parsing, suite orchestration (`main`)
+src/lib/cli.ts           Programmatic entry (`main`)
 src/index.ts             Public API for check hooks and programmatic use
-src/lib/                 Implementation modules
+src/lib/                 Implementation modules (see "Dependencies")
 grading/                 Default judge rubric.md and quality.schema.json
 tests/                   Harness tests
 ```
@@ -53,35 +53,46 @@ evals/skills/<skill>/    Its evaluation suite (see "Evaluation suite folder")
 
 ## Dependencies
 
-Imports between `cli.ts` and the `lib/` modules. An arrow points from the
-importer to the imported module. Dotted arrows are type-only imports.
-`utils.ts`, the shared helper module, is left out to reduce clutter.
+Modules in `src/lib/`, grouped by concern:
+
+| Group         | Modules                                                                                                        |
+| ------------- | -------------------------------------------------------------------------------------------------------------- |
+| `cli`         | `cli.ts` (`main`), `suite-run.ts` (runs cases, then calibration)                                               |
+| `arguments`   | `arguments.ts`, `program.ts` (flags), `config-layers.ts`, `package.ts`                                         |
+| `config`      | `config.ts` (config file parsing)                                                                              |
+| `agents`      | `agents.ts` (registry), `agents/agent.ts` (contract), `agents/trace.ts`, `agents/claude.ts`, `agents/codex.ts` |
+| `preflight`   | `preflight.ts`                                                                                                 |
+| `cases`       | `cases.ts`, `case-fixtures.ts`, `checklist.ts` (`expected.md`)                                                 |
+| `controls`    | `controls.ts`, `control-declarations.ts`                                                                       |
+| `checks`      | `checks.ts` (hook contract), `run-checks.ts`                                                                   |
+| `runCase`     | `run-case.ts`, `case-workspace.ts`                                                                             |
+| `execution`   | `execution.ts`, `process-capture.ts`                                                                           |
+| `judging`     | `judging.ts`                                                                                                   |
+| `calibration` | `calibration.ts`                                                                                               |
+| `results`     | `results.ts`, `run-inputs.ts` (hashes)                                                                         |
+| `comparison`  | `comparison.ts`, `comparison-limitations.ts`                                                                   |
+| `reporting`   | `reporting.ts` (`report.md`, observed settings)                                                                |
+| `ui`          | `ui/*.ts` (terminal output)                                                                                    |
+
+Imports between groups. An arrow points from the importer to the imported
+group. Dotted arrows are type-only imports. The shared helpers `utils.ts`,
+`git.ts` and `workspace.ts` are left out to reduce clutter.
 
 ```mermaid
 flowchart TD
-  run[cli.ts]
-  agents[agents.ts]
-  calibration[calibration.ts]
-  cases[cases.ts]
-  config[config.ts]
-  checks[checks.ts]
-  controls[controls.ts]
-  execution[execution.ts]
-  judging[judging.ts]
-  preflight[preflight.ts]
-  reporting[reporting.ts]
-  results[results.ts]
-  runCase[run-case.ts]
-  ui[ui.ts]
+  cli --> agents & arguments & calibration & cases & checks & comparison
+  cli --> controls & preflight & reporting & results & runCase & ui
+  cli -.-> execution
 
-  run --> agents & calibration & cases & checks & config & controls & preflight
-  run --> reporting & results & runCase & ui
-  run -.-> execution
+  arguments --> agents & config
+  arguments -.-> preflight & results & runCase
+
+  config --> agents
 
   preflight --> agents & cases & checks & controls & results
 
-  runCase --> agents & execution & judging
-  runCase -.-> cases & checks
+  runCase --> agents & checks & execution & judging
+  runCase -.-> cases
 
   calibration --> judging
   calibration -.-> cases & controls
@@ -93,16 +104,16 @@ flowchart TD
 
   controls -.-> cases & judging
 
-  config --> agents
+  results --> checks & execution
+  results -.-> agents & calibration & comparison & runCase
 
-  results --> execution & checks
-  results -.-> agents & calibration & reporting & runCase
+  comparison --> results
+  comparison -.-> runCase
 
-  reporting --> results
-  reporting -.-> runCase
+  reporting -.-> results
 
   ui --> reporting
-  ui -.-> calibration & execution & judging & results & runCase
+  ui -.-> calibration & comparison & execution & judging & results & runCase
 ```
 
 ## Execution flow

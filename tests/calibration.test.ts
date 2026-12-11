@@ -1,8 +1,9 @@
-import type { TransportCall } from './helpers.ts';
+import type { TransportCall } from './fake-transport.ts';
 import type { Control } from '../src/lib/controls.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { fixture, fakeTransport } from './helpers.ts';
+import { fakeTransport } from './fake-transport.ts';
+import { fixture } from './helpers.ts';
 import { calibrate } from '../src/lib/calibration.ts';
 
 const control: Control = {

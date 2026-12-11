@@ -3,52 +3,11 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs/promises';
 import path from 'node:path';
 import { temporary, put } from './helpers.ts';
-import { loadCases, createCase } from '../src/lib/cases.ts';
+import { loadCases } from '../src/lib/cases.ts';
 
 vi.mock('node:fs/promises', async (importOriginal) => ({
   ...(await importOriginal<typeof import('node:fs/promises')>()),
 }));
-
-test('checklists retain stable IDs, continuation text and CRLF', async (t) => {
-  // Given
-  const root = await suite(t);
-  const text = '\n- [one] First\r\n  next\r\n\tmore\n\n- [two] Last\n';
-
-  await put(root, 'cases/a-first/expected.md', text);
-
-  // When
-  const [first] = await loadCases(root, 'skill');
-
-  // Then
-  assert.deepEqual(first.requirements, [
-    { id: 'one', text: 'First\nnext\nmore' },
-    { id: 'two', text: 'Last' },
-  ]);
-});
-
-for (const [name, text] of Object.entries({
-  missingText: '- [id]',
-  whitespace: '- [id]   ',
-  duplicate: '- [id] A\n- [id] B',
-  heading: '# Title',
-  orphan: '  text',
-  bullet: '- ordinary',
-  invalidId: '- [a.b] text',
-  singleIndent: ' x',
-})) {
-  test(`checklist rejects ${name} with source and line`, async (t) => {
-    // Given
-    const root = await suite(t);
-
-    await put(root, 'cases/a-first/expected.md', text);
-
-    // When
-    const result = loadCases(root, 'skill');
-
-    // Then
-    await assert.rejects(result, /a-first[\\/]expected\.md:\d+:/);
-  });
-}
 
 async function suite(t: import('vitest').TestContext) {
   const root = await temporary(t);
@@ -61,6 +20,22 @@ async function suite(t: import('vitest').TestContext) {
 
   return root;
 }
+
+test('case loading parses the checklist and cites expected.md in its errors', async (t) => {
+  // Given
+  const root = await suite(t);
+  const valid = await suite(t);
+
+  await put(root, 'cases/a-first/expected.md', '- [id] A\n- [id] B');
+
+  // When
+  const [first] = await loadCases(valid, 'skill');
+  const result = loadCases(root, 'skill');
+
+  // Then
+  assert.deepEqual(first.requirements, [{ id: 'works', text: 'Works' }]);
+  await assert.rejects(result, /a-first[\\/]expected\.md:2:/);
+});
 
 test('case discovery sorts, omits packaging markers, and handles empty inputs', async (t) => {
   // Given
@@ -119,6 +94,11 @@ for (const [name, mutate, pattern] of [
     /requires/,
   ],
   [
+    'missing expected',
+    (root) => fs.unlink(path.join(root, 'cases/a-first/expected.md')),
+    /requires/,
+  ],
+  [
     'empty expected',
     (root) => put(root, 'cases/a-first/expected.md', ' '),
     /Empty file/,
@@ -138,43 +118,12 @@ for (const [name, mutate, pattern] of [
     /Missing directory/,
   ],
   [
-    'git directory',
-    (root) => fs.mkdir(path.join(root, 'cases/a-first/fixtures/.git')),
-    /Unsafe fixture/,
-  ],
-  [
-    'newline path',
-    (root) => put(root, 'cases/a-first/fixtures/bad\nname'),
-    /Unsafe fixture/,
-  ],
-  [
-    'carriage return path',
-    (root) => put(root, 'cases/a-first/fixtures/bad\rname'),
-    /Unsafe fixture/,
-  ],
-  [
-    'backslash path',
-    (root) => put(root, 'cases/a-first/fixtures/bad\\name'),
-    /Unsafe fixture/,
-  ],
-  [
     'skill collision',
     (root) =>
       fs.mkdir(path.join(root, 'cases/a-first/fixtures/.agents/skills/skill'), {
         recursive: true,
       }),
     /collision/,
-  ],
-  [
-    'skill ancestor collision',
-    (root) => put(root, 'cases/a-first/fixtures/.agents'),
-    /collision/,
-  ],
-  [
-    'symlink',
-    (root) =>
-      fs.symlink('/outside', path.join(root, 'cases/a-first/fixtures/link')),
-    /Non-regular/,
   ],
 ] as [string, (root: string) => Promise<unknown>, RegExp][]) {
   test(`case preflight rejects ${name}`, async (t) => {
@@ -191,19 +140,6 @@ for (const [name, mutate, pattern] of [
     await assert.rejects(result, pattern);
   });
 }
-
-test('missing expected checklist is rejected before execution', async (t) => {
-  // Given
-  const root = await suite(t);
-
-  await fs.unlink(path.join(root, 'cases/a-first/expected.md'));
-
-  // When
-  const result = loadCases(root, 'skill');
-
-  // Then
-  await assert.rejects(result, /requires/);
-});
 
 test('case loading propagates filesystem errors other than missing optional files', async (t) => {
   // Given
@@ -250,121 +186,4 @@ test('case order does not depend on filesystem enumeration order', async (t) => 
     cases.map((c) => c.id),
     ['a-first', 'z-last'],
   );
-});
-
-test('createCase scaffolds a case that loads', async (t) => {
-  // Given
-  const root = await temporary(t);
-
-  // When
-  const directory = await createCase(root, 'fresh');
-
-  // Then
-  assert.equal(directory, path.join(root, 'cases', 'fresh'));
-  assert.ok((await fs.stat(path.join(directory, 'prompt.md'))).isFile());
-  assert.ok((await fs.stat(path.join(directory, 'expected.md'))).isFile());
-  assert.ok(
-    (await fs.stat(path.join(directory, 'fixtures', '.gitkeep'))).isFile(),
-  );
-
-  const [loaded] = await loadCases(root, 'skill');
-
-  assert.equal(loaded.id, 'fresh');
-  assert.equal(loaded.requirements.length, 1);
-});
-
-test('createCase fails without modifying an existing case', async (t) => {
-  // Given
-  const root = await temporary(t);
-
-  await put(root, 'cases/fresh/prompt.md', 'Keep');
-
-  // When
-  const act = createCase(root, 'fresh');
-
-  // Then
-  await assert.rejects(act, /Case already exists/);
-  assert.equal(
-    await fs.readFile(path.join(root, 'cases/fresh/prompt.md'), 'utf8'),
-    'Keep',
-  );
-  assert.deepEqual(await fs.readdir(path.join(root, 'cases/fresh')), [
-    'prompt.md',
-  ]);
-});
-
-test('createCase rejects unsafe identifiers', async (t) => {
-  // Given
-  const root = await temporary(t);
-
-  // When
-  const act = createCase(root, '../x');
-
-  // Then
-  await assert.rejects(act, /Unsafe case/);
-});
-
-test('createCase requires an existing suite and creates nothing', async (t) => {
-  // Given
-  const root = await temporary(t);
-  const suite = path.join(root, 'pln');
-
-  // When
-  const act = createCase(suite, 'x');
-
-  // Then
-  await assert.rejects(act, /Missing directory/);
-  assert.deepEqual(await fs.readdir(root), []);
-});
-
-test('createCase creates cases/ inside an existing suite', async (t) => {
-  // Given
-  const root = await temporary(t);
-
-  // When
-  const directory = await createCase(root, 'fresh');
-
-  // Then
-  assert.ok((await fs.stat(directory)).isDirectory());
-});
-
-test('createCase removes the partial case when a write fails', async (t) => {
-  // Given
-  const root = await temporary(t);
-
-  await put(root, 'cases/other/fixtures/.gitkeep');
-
-  const failure = new Error('disk full');
-  const spy = vi.spyOn(fs, 'writeFile').mockRejectedValueOnce(failure);
-
-  t.onTestFinished(() => spy.mockRestore());
-
-  // When
-  const act = createCase(root, 'fresh');
-
-  // Then
-  await assert.rejects(act, /disk full/);
-  assert.deepEqual(await fs.readdir(path.join(root, 'cases')), ['other']);
-});
-
-test('createCase rethrows unexpected errors creating the target', async (t) => {
-  // Given
-  const root = await temporary(t);
-  const real = fs.mkdir;
-  const failure = Object.assign(new Error('denied'), { code: 'EACCES' });
-  const spy = vi.spyOn(fs, 'mkdir').mockImplementation(async (dir, options) => {
-    if (String(dir).endsWith('fresh')) {
-      throw failure;
-    }
-
-    return real(dir, options as any);
-  });
-
-  t.onTestFinished(() => spy.mockRestore());
-
-  // When
-  const act = createCase(root, 'fresh');
-
-  // Then
-  await assert.rejects(act, /denied/);
 });

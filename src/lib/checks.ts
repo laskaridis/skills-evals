@@ -1,10 +1,6 @@
 /**
- * Defines the contract of a suite's optional deterministic check hook
- * (`checks.ts`, `checks.mts`, `checks.js` or `checks.mjs`) and loads it.
- *
- * Responsibilities:
- * - describe what a check receives and returns
- * - load a suite's hook and confirm it exports `checkCase`
+ * Defines the contract of a suite's optional deterministic check hook and
+ * loads it.
  *
  * @module
  */
@@ -15,11 +11,12 @@ import { optionalStat, type Snapshot } from './utils.ts';
 
 /**
  * Outcome of a case's deterministic checks. 'pass' has no failures, 'fail' has at
- * least one; 'not_run' is used when checks never ran; 'skipped' when the run
+ * least one; 'error' when the hook threw or returned an invalid result; 'not_run' is used when checks never ran; 'skipped' when the run
  * was started with --no-checks.
  */
 export type CheckStatus = 'pass' | 'fail' | 'error' | 'not_run' | 'skipped';
 
+/** A case's deterministic check outcome and the reasons it failed. */
 export interface CheckResult {
   status: CheckStatus;
   failures: string[];
@@ -50,9 +47,11 @@ export const CHECKS_FILES = [
 ];
 
 /**
- * Loads and validates the suite's optional check hook module; null when
- * absent. Throws if the suite has more than one, it is not an ordinary file,
- * or it does not export `checkCase`.
+ * Loads the suite's optional check hook module.
+ * @param suite Path to the suite directory.
+ * @returns The hook module, or null when the suite has none.
+ * @throws When the suite has more than one hook, a hook is not an ordinary
+ * file, or it does not export `checkCase`.
  */
 export async function loadDeterministicChecksFor(suite: string) {
   const found: { name: string; file: string }[] = [];

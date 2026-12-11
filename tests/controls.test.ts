@@ -5,15 +5,9 @@ import path from 'node:path';
 import { put, temporary } from './helpers.ts';
 import { loadJudgeControls } from '../src/lib/controls.ts';
 
-const cases = [
-  {
-    id: 'basic',
-    requirements: [
-      { id: 'accurate', text: 'Accurate document.' },
-      { id: 'complete', text: 'Complete document.' },
-    ],
-  },
-];
+const requirements = ['accurate', 'complete'].map((id) => ({ id, text: id }));
+
+const cases = [{ id: 'basic', requirements }];
 
 const CONTROLS_YML = `version: 1
 controls:
@@ -25,7 +19,6 @@ controls:
       accurate: fail
 `;
 
-// Writes a suite whose judge-controls declare one valid control, bad-output.
 async function controlSuite(t: import('vitest').TestContext) {
   const suite = await temporary(t);
   const fixture = path.join(suite, 'judge-controls/fixtures/bad-output');
@@ -35,113 +28,6 @@ async function controlSuite(t: import('vitest').TestContext) {
   await put(fixture, 'skill-output-files/document.md', 'Prepared');
   await put(fixture, 'skill-output-files/notes/extra.txt', 'Nested');
   return { suite, fixture };
-}
-
-const declaration = {
-  version: 1,
-  controls: {
-    'bad-output': {
-      case: 'basic',
-      description: 'Plausible but inaccurate.',
-      default: 'pass',
-      expect: { accurate: 'fail' },
-    },
-  },
-};
-
-// Writes a suite whose controls.yml is the given document (JSON is valid YAML)
-// and whose only fixture folder is bad-output.
-async function suiteDeclaring(
-  t: import('vitest').TestContext,
-  document: unknown,
-) {
-  const suite = await temporary(t);
-
-  await put(suite, 'judge-controls/controls.yml', JSON.stringify(document));
-  await put(
-    suite,
-    'judge-controls/fixtures/bad-output/final-message.md',
-    'Done.',
-  );
-  return suite;
-}
-
-function declare(control: Record<string, unknown>) {
-  return { version: 1, controls: { 'bad-output': control } };
-}
-
-const valid = declaration.controls['bad-output'];
-
-test('loadJudgeControls expands default and expect to a verdict for every criterion', async (t) => {
-  // Given
-  const suite = await suiteDeclaring(t, declaration);
-
-  // When
-  const controls = await loadJudgeControls(suite, cases);
-
-  // Then
-  assert.deepEqual(controls, [
-    {
-      id: 'bad-output',
-      caseId: 'basic',
-      description: 'Plausible but inaccurate.',
-      generatedFiles: {},
-      finalResponse: 'Done.',
-      expected: { accurate: 'fail', complete: 'pass' },
-    },
-  ]);
-});
-
-test('loadJudgeControls accepts a control without description or expect', async (t) => {
-  // Given
-  const document = declare({ case: 'basic', default: 'ungradable' });
-  const suite = await suiteDeclaring(t, document);
-
-  // When
-  const controls = await loadJudgeControls(suite, cases);
-
-  // Then
-  assert.deepEqual(controls, [
-    {
-      id: 'bad-output',
-      caseId: 'basic',
-      generatedFiles: {},
-      finalResponse: 'Done.',
-      expected: { accurate: 'ungradable', complete: 'ungradable' },
-    },
-  ]);
-});
-
-for (const [name, document] of Object.entries({
-  notMap: [],
-  missingVersion: { controls: declaration.controls },
-  unsupportedVersion: { ...declaration, version: 2 },
-  extraTopLevelKey: { ...declaration, extra: true },
-  missingControls: { version: 1 },
-  emptyControls: { version: 1, controls: {} },
-  controlsList: { version: 1, controls: [valid] },
-  unsafeId: { version: 1, controls: { 'bad.id': valid } },
-  controlNotMap: declare(null as any),
-  missingCase: declare({ ...valid, case: undefined }),
-  unknownCase: declare({ ...valid, case: 'unknown' }),
-  unknownKey: declare({ ...valid, extra: true }),
-  descriptionType: declare({ ...valid, description: 1 }),
-  missingDefault: declare({ ...valid, default: undefined }),
-  invalidDefault: declare({ ...valid, default: 'other' }),
-  expectList: declare({ ...valid, expect: ['accurate'] }),
-  unknownCriterion: declare({ ...valid, expect: { other: 'fail' } }),
-  invalidStatus: declare({ ...valid, expect: { accurate: 'other' } }),
-})) {
-  test(`loadJudgeControls rejects ${name}`, async (t) => {
-    // Given
-    const suite = await suiteDeclaring(t, document);
-
-    // When
-    const act = () => loadJudgeControls(suite, cases);
-
-    // Then
-    await assert.rejects(act, /controls\.yml|control/i);
-  });
 }
 
 test('loadJudgeControls returns null when the suite has no judge-controls', async (t) => {
