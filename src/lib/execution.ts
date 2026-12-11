@@ -5,8 +5,8 @@
  */
 
 import path from 'node:path';
-import { getAgent } from './agents.ts';
-import type { AgentName, InvocationMode } from './agents/agent.ts';
+import { getAgent, type AgentName } from './agents.ts';
+import type { InvocationMode } from './agents/agent.ts';
 import { captureProcess } from './process-capture.ts';
 import { writeJSON, type JsonRecord } from './utils.ts';
 

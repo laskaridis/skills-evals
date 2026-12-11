@@ -52,7 +52,7 @@ export function parseChecklist(
       seen.add(id);
       current = { id, text: text.trim() };
       requirements.push(current);
-    } else if (/^(?: {2,}|\t)\S/.test(line) || /^(?: {2,}|\t).+/.test(line)) {
+    } else if (/^(?: {2,}|\t).+/.test(line)) {
       if (!current) {
         fail(index + 1, 'Continuation without a requirement');
       }

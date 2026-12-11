@@ -122,7 +122,7 @@ test('orchestrator falls back to home authentication path without reading real c
   delete process.env.CODEX_HOME;
 
   // When
-  const result = await main([...e.args, '--case', 'a-first'], e.deps);
+  const result = await main([...e.args, '--case', e.first], e.deps);
 
   // Then
   assert.equal(result!.results.cases[0].execution.status, 'ok');
@@ -130,12 +130,12 @@ test('orchestrator falls back to home authentication path without reading real c
 
 test('SIGTERM during the first case cancels the whole suite', async (t) => {
   // Given
-  const { args, deps, suite } = await environment(t);
+  const { args, deps, suite, first, last } = await environment(t);
   const calls: TransportCall[] = [];
   const initialInt = process.listenerCount('SIGINT');
   const initialTerm = process.listenerCount('SIGTERM');
 
-  await putControl(suite, 'z-last');
+  await putControl(suite, last);
   deps.transport = fakeTransport(
     {
       onCall: ({ stage }) => {
@@ -161,14 +161,14 @@ test('SIGTERM during the first case cancels the whole suite', async (t) => {
   assert.equal(result!.results.calibration, undefined);
   assert.deepEqual(
     saved.cases.map((c: { case: string }) => c.case),
-    ['a-first'],
+    [first],
   );
   assert.equal(saved.cancelled, true);
   assert.equal(saved.calibration, undefined);
 
-  await fs.access(path.join(result!.directory, 'a-first/result.json'));
+  await fs.access(path.join(result!.directory, first, 'result.json'));
   await fs.access(path.join(result!.directory, 'report.md'));
-  await assert.rejects(fs.access(path.join(result!.directory, 'z-last')));
+  await assert.rejects(fs.access(path.join(result!.directory, last)));
 
   assert.equal(process.listenerCount('SIGINT'), initialInt);
   assert.equal(process.listenerCount('SIGTERM'), initialTerm);

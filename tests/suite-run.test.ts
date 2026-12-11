@@ -9,7 +9,7 @@ import { runSuite } from '../src/lib/suite-run.ts';
 import { fakeTransport } from './fake-transport.ts';
 import { fixture } from './helpers.ts';
 
-async function suiteRun(
+async function _suiteRun(
   t: import('vitest').TestContext,
   config: Parameters<typeof fakeTransport>[0] = {},
   overrides: Partial<RunOptions> = {},
@@ -50,7 +50,7 @@ async function suiteRun(
 
 test('runSuite runs only the selected case and persists after each one', async (t) => {
   // Given
-  const run = await suiteRun(t, {}, { case: 'second' });
+  const run = await _suiteRun(t, {}, { case: 'second' });
   const exitCode = process.exitCode;
 
   // When
@@ -69,7 +69,7 @@ test('runSuite runs only the selected case and persists after each one', async (
 test('runSuite stops starting cases once the run is cancelled', async (t) => {
   // Given
   const cancellation = new AbortController();
-  const run = await suiteRun(
+  const run = await _suiteRun(
     t,
     { onCall: () => cancellation.abort() },
     { signal: cancellation.signal, calibrate: true },
@@ -87,7 +87,7 @@ test('runSuite stops starting cases once the run is cancelled', async (t) => {
 
 test('runSuite runs every case when no cancellation signal is given', async (t) => {
   // Given
-  const run = await suiteRun(t, {}, { signal: undefined });
+  const run = await _suiteRun(t, {}, { signal: undefined });
 
   // When
   await run.start(run.cases);
@@ -109,7 +109,7 @@ test('runSuite calibrates after the cases unless the run was cancelled', async (
     finalResponse: 'Done',
     expected: { accurate: 'fail' },
   };
-  const run = await suiteRun(t, { quality: 'fail' }, { calibrate: true });
+  const run = await _suiteRun(t, { quality: 'fail' }, { calibrate: true });
 
   // When
   await run.start(run.cases, [control]);
@@ -131,7 +131,7 @@ function _control(id: string, caseId: string): Control {
 
 test('runSuite calibrates only the controls of the selected case', async (t) => {
   // Given
-  const run = await suiteRun(t, {}, { calibrate: true, case: 'second' });
+  const run = await _suiteRun(t, {}, { calibrate: true, case: 'second' });
 
   // When
   await run.start(run.cases, [
@@ -148,7 +148,7 @@ test('runSuite calibrates only the controls of the selected case', async (t) => 
 
 test('runSuite calibrates every control without a case selection', async (t) => {
   // Given
-  const run = await suiteRun(t, {}, { calibrate: true });
+  const run = await _suiteRun(t, {}, { calibrate: true });
 
   // When
   await run.start(run.cases, [
@@ -165,7 +165,7 @@ test('runSuite calibrates every control without a case selection', async (t) => 
 
 test('runSuite reports calibration unavailable when the case has no controls', async (t) => {
   // Given
-  const run = await suiteRun(t, {}, { calibrate: true, case: 'second' });
+  const run = await _suiteRun(t, {}, { calibrate: true, case: 'second' });
 
   // When
   await run.start(run.cases, [_control('one', 'basic')]);

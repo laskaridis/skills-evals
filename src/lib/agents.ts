@@ -8,6 +8,9 @@ import type { Agent, AgentName } from './agents/agent.ts';
 import { claude } from './agents/claude.ts';
 import { codex } from './agents/codex.ts';
 
+/** Supported agents that can run a skill or act as judge. */
+export type { AgentName };
+
 /** Every supported agent name, in display order. */
 export const AGENT_NAMES: AgentName[] = ['codex', 'claude'];
 

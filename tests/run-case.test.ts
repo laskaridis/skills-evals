@@ -3,7 +3,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs/promises';
 import path from 'node:path';
-import { fixture } from './helpers.ts';
+import { fixture, withPath } from './helpers.ts';
 import { fakeCodex } from './fake-clis.ts';
 import { fakeTransport } from './fake-transport.ts';
 import { runCase } from '../src/lib/run-case.ts';
@@ -138,12 +138,8 @@ console.log(JSON.stringify({type:'thread.started',thread_id:'same-session'}));
 console.log(JSON.stringify({type:'turn.completed'}));
 `,
   );
-  const oldPath = process.env.PATH;
 
-  t.onTestFinished(() => {
-    process.env.PATH = oldPath;
-  });
-  process.env.PATH = `${bin}:${oldPath}`;
+  withPath(t, bin);
 
   // When
   const result = await runCase(

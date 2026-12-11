@@ -1,7 +1,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { printCase } from '../../src/lib/ui/case.ts';
-import { capture, caseResult, finding, useTerminal } from './helpers.ts';
+import { capture, caseResult, verdict, useTerminal } from './helpers.ts';
 
 useTerminal();
 
@@ -9,8 +9,8 @@ test('printCase lists each requirement and the pass count', () => {
   // Given
   const lines = capture();
   const result = caseResult('ok', 'pass', [
-    finding('a', 'pass'),
-    finding('b', 'fail'),
+    verdict('a', 'pass'),
+    verdict('b', 'fail'),
   ]);
 
   // When
@@ -25,7 +25,7 @@ test('printCase lists each requirement and the pass count', () => {
 test('printCase reports ungradable requirements as a warning', () => {
   // Given
   const lines = capture();
-  const result = caseResult('ok', 'pass', [finding('a', 'ungradable')]);
+  const result = caseResult('ok', 'pass', [verdict('a', 'ungradable')]);
 
   // When
   printCase(result);

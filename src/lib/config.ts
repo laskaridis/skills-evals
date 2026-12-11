@@ -8,8 +8,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parse } from 'yaml';
-import { AGENT_NAMES } from './agents.ts';
-import type { AgentName } from './agents/agent.ts';
+import { AGENT_NAMES, type AgentName } from './agents.ts';
 import { nonempty, object } from './utils.ts';
 
 /**

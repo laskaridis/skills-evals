@@ -1,7 +1,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { printSummary } from '../../src/lib/ui/run.ts';
-import { capture, caseResult, finding, useTerminal } from './helpers.ts';
+import { capture, caseResult, verdict, useTerminal } from './helpers.ts';
 
 useTerminal();
 
@@ -10,7 +10,7 @@ test('printSummary totals agent and judge tokens, taking the last usage per exec
   const lines = capture();
   const results: any = {
     cases: [
-      caseResult('ok', 'pass', [finding('a', 'pass')], {
+      caseResult('ok', 'pass', [verdict('a', 'pass')], {
         execution: {
           status: 'ok',
           calls: [
@@ -67,7 +67,7 @@ test('printSummary omits the token line when no usage was reported', () => {
   // Given
   const lines = capture();
   const results: any = {
-    cases: [caseResult('ok', 'pass', [finding('a', 'pass')])],
+    cases: [caseResult('ok', 'pass', [verdict('a', 'pass')])],
   };
 
   // When
@@ -82,7 +82,7 @@ test('printSummary formats token counts in millions', () => {
   const lines = capture();
   const results: any = {
     cases: [
-      caseResult('ok', 'pass', [finding('a', 'pass')], {
+      caseResult('ok', 'pass', [verdict('a', 'pass')], {
         execution: {
           status: 'ok',
           calls: [{ usage: [{ input_tokens: 2_500_000, output_tokens: 10 }] }],

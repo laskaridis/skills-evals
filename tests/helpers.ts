@@ -1,6 +1,6 @@
 /**
- * Shared test setup: temporary directories, file writing and a synthetic case
- * with its judge findings.
+ * Shared test setup: temporary directories, file writing, PATH overrides and a
+ * synthetic case with its judge findings.
  *
  * @module
  */
@@ -60,6 +60,16 @@ export async function putControl(suite: string, caseId: string) {
     `version: 1\ncontrols:\n  prepared:\n    case: ${caseId}\n    default: pass\n`,
   );
   await put(suite, 'judge-controls/fixtures/prepared/final-message.md', 'Done');
+}
+
+/** Puts `bin` first on PATH and restores the previous PATH when the test finishes. */
+export function withPath(t: TestContext, bin: string) {
+  const oldPath = process.env.PATH;
+
+  t.onTestFinished(() => {
+    process.env.PATH = oldPath;
+  });
+  process.env.PATH = `${bin}${path.delimiter}${oldPath}`;
 }
 
 /** A judge reply giving every requirement in `req` the same `status`. */

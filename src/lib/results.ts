@@ -1,6 +1,6 @@
 /**
- * Defines the results format of a run, as saved in `results.json`: creates the
- * initial results of a run.
+ * Defines the results format of a run, as saved in `results.json`, and creates
+ * its initial results.
  *
  * @module
  */
@@ -13,7 +13,7 @@ import { gitState } from './git.ts';
 import { hashInputs, hashSkill } from './run-inputs.ts';
 import { TIMEOUT, type ExecutionOptions } from './execution.ts';
 
-/** Persisted result of a run. `format_version` is `RESULTS_VERSION`. */
+/** Persisted result of a run. `format_version` is the version of this format, currently 3. */
 export interface RunResults {
   format_version: number;
   skill: string;

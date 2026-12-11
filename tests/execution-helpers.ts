@@ -7,6 +7,7 @@
 import type { TestContext } from 'vitest';
 import path from 'node:path';
 import { fakeCodex } from './fake-clis.ts';
+import { withPath } from './helpers.ts';
 import { invoke } from '../src/lib/execution.ts';
 
 /** Minimal valid execution options. */
@@ -29,12 +30,8 @@ export async function invokeFakeCodex(
   prompt = 'Request',
 ) {
   const bin = await fakeCodex(root, body);
-  const oldPath = process.env.PATH;
 
-  t.onTestFinished(() => {
-    process.env.PATH = oldPath;
-  });
-  process.env.PATH = `${bin}:${oldPath}`;
+  withPath(t, bin);
 
   return invoke(
     { ...OPTIONS, ...extra },

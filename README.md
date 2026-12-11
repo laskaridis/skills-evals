@@ -245,7 +245,9 @@ is in progress affects that run.
 ## Measure the skill's value
 
 Run the same model, cases, checks, and judge without the skill, then compare
-its report with that of a normal run:
+its `report.md` with that of a normal run. For each case, compare the `Checks`
+status and each requirement's verdict (`pass`, `fail` or `ungradable`) with
+its evidence:
 
 ```sh
 npx skills-evals plan --model YOUR_MODEL --no-skill

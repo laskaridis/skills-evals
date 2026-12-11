@@ -15,6 +15,8 @@
   a question using prefixes such as "is", "has". Example: `isValidForm(...)`, `hasValidInput(...)`.
 - When adding dependencies, always update `pnpm-lock.yaml`through `pnpm install`.
   Never edit manually.
+- Keep the `knip`, `ts-morph` and `jscpd` devDependencies. The habit-hooks plugins enabled
+  in `.habit-hooks/config.toml` load them from `node_modules`, though no script uses them.
 
 ## Validation
 

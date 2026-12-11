@@ -1,7 +1,7 @@
 import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 
-async function importFreshWith(
+async function _importFreshWith(
   t: import('vitest').TestContext,
   module: string,
   args: string[],
@@ -33,7 +33,7 @@ for (const args of [['--help'], ['--self-test']]) {
     });
 
     // When
-    const { oldExit } = await importFreshWith(t, '../src/bin.ts', [
+    const { oldExit } = await _importFreshWith(t, '../src/bin.ts', [
       'plan',
       ...args,
     ]);
@@ -51,7 +51,7 @@ for (const module of ['../src/lib/cli.ts', '../src/index.ts']) {
     t.onTestFinished(() => log.mockRestore());
 
     // When
-    await importFreshWith(t, module, ['--help']);
+    await _importFreshWith(t, module, ['--help']);
 
     // Then
     assert.equal(log.mock.calls.length, 0);

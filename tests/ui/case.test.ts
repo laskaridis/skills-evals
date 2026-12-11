@@ -1,14 +1,14 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { printCase } from '../../src/lib/ui/case.ts';
-import { capture, caseResult, finding, useTerminal } from './helpers.ts';
+import { capture, caseResult, verdict, useTerminal } from './helpers.ts';
 
 useTerminal();
 
 test('printCase shows the case, duration, checks and requirements', () => {
   // Given
   const lines = capture();
-  const result = caseResult('ok', 'pass', [finding('a', 'pass')]);
+  const result = caseResult('ok', 'pass', [verdict('a', 'pass')]);
 
   result.execution.calls = [{ duration_ms: 18456 }];
 
@@ -26,7 +26,7 @@ test('printCase shows the case, duration, checks and requirements', () => {
 test('printCase sums call durations and formats minutes', () => {
   // Given
   const lines = capture();
-  const result = caseResult('ok', 'pass', [finding('a', 'pass')]);
+  const result = caseResult('ok', 'pass', [verdict('a', 'pass')]);
 
   result.execution.calls = [{ duration_ms: 60000 }, { duration_ms: 41000 }];
 
@@ -40,7 +40,7 @@ test('printCase sums call durations and formats minutes', () => {
 test('printCase pads minutes under ten seconds', () => {
   // Given
   const lines = capture();
-  const result = caseResult('ok', 'pass', [finding('a', 'pass')]);
+  const result = caseResult('ok', 'pass', [verdict('a', 'pass')]);
 
   result.execution.calls = [{ duration_ms: 65000 }];
 
@@ -54,7 +54,7 @@ test('printCase pads minutes under ten seconds', () => {
 test('printCase tolerates calls without a duration', () => {
   // Given
   const lines = capture();
-  const result = caseResult('ok', 'pass', [finding('a', 'pass')]);
+  const result = caseResult('ok', 'pass', [verdict('a', 'pass')]);
 
   // When
   printCase(result);
@@ -80,7 +80,7 @@ test('printCase reports a failed execution and skips requirements', () => {
 test('printCase lists the first line of each check failure', () => {
   // Given
   const lines = capture();
-  const result = caseResult('ok', 'fail', [finding('a', 'pass')]);
+  const result = caseResult('ok', 'fail', [verdict('a', 'pass')]);
 
   result.checks.failures = ['missing file\nmore detail', 'bad heading'];
 
@@ -96,7 +96,7 @@ test('printCase lists the first line of each check failure', () => {
 test('printCase marks checks that did not run with a skip icon', () => {
   // Given
   const lines = capture();
-  const result = caseResult('ok', 'not_run', [finding('a', 'pass')]);
+  const result = caseResult('ok', 'not_run', [verdict('a', 'pass')]);
 
   // When
   printCase(result);
@@ -108,7 +108,7 @@ test('printCase marks checks that did not run with a skip icon', () => {
 test('printCase marks skipped checks with a skip icon', () => {
   // Given
   const lines = capture();
-  const result = caseResult('ok', 'skipped', [finding('a', 'pass')]);
+  const result = caseResult('ok', 'skipped', [verdict('a', 'pass')]);
 
   // When
   printCase(result);
@@ -120,7 +120,7 @@ test('printCase marks skipped checks with a skip icon', () => {
 test('printCase shows the first line of a harness error', () => {
   // Given
   const lines = capture();
-  const result = caseResult('ok', 'pass', [finding('a', 'pass')], {
+  const result = caseResult('ok', 'pass', [verdict('a', 'pass')], {
     harness_error: 'Error: kaput\n    at somewhere',
   });
 

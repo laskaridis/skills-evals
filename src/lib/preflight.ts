@@ -10,8 +10,7 @@ import path from 'node:path';
 import { loadCases } from './cases.ts';
 import { loadJudgeControls } from './controls.ts';
 import { loadDeterministicChecksFor } from './checks.ts';
-import { getAgent } from './agents.ts';
-import type { AgentName } from './agents/agent.ts';
+import { getAgent, type AgentName } from './agents.ts';
 
 /** The settings validated before a run. */
 export interface PreflightOptions {

@@ -14,6 +14,18 @@ export interface InvocationMode {
   schema?: string | null;
 }
 
+/**
+ * Models and reasoning levels of the agent and the judge; adapters pick the pair matching the call.
+ *
+ * @public
+ */
+export interface Models {
+  model: string;
+  judgeModel: string;
+  reasoning: string;
+  judgeReasoning: string;
+}
+
 /** Supported agents that can run a skill or act as judge. */
 export type AgentName = 'codex' | 'claude';
 
@@ -62,11 +74,4 @@ export function cliVersion(label: string, binary: string): string {
   }
 
   return version.stdout.trim();
-}
-
-interface Models {
-  model: string;
-  judgeModel: string;
-  reasoning: string;
-  judgeReasoning: string;
 }

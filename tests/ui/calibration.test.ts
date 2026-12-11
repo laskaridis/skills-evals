@@ -1,7 +1,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { printCalibration } from '../../src/lib/ui/calibration.ts';
-import { capture, control, finding, useTerminal } from './helpers.ts';
+import { capture, control, verdict, useTerminal } from './helpers.ts';
 
 useTerminal();
 
@@ -14,7 +14,7 @@ test('printCalibration reports agreement for passing controls', () => {
       control(
         'good',
         'pass',
-        { status: 'ok', verdicts: [finding('a', 'pass')] },
+        { status: 'ok', verdicts: [verdict('a', 'pass')] },
         { a: 'pass' },
       ),
     ],
@@ -61,7 +61,7 @@ test('printCalibration counts mismatched and missing verdicts on disagreement', 
         'grader_disagreement',
         {
           status: 'ok',
-          verdicts: [finding('a', 'fail'), finding('b', 'pass')],
+          verdicts: [verdict('a', 'fail'), verdict('b', 'pass')],
         },
         { a: 'pass', b: 'pass', c: 'fail' },
       ),

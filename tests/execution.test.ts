@@ -2,7 +2,7 @@ import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs/promises';
 import path from 'node:path';
-import { temporary, put } from './helpers.ts';
+import { temporary, put, withPath } from './helpers.ts';
 import { fakeCodex } from './fake-clis.ts';
 import { OPTIONS, invokeFakeCodex } from './execution-helpers.ts';
 import { invoke, TIMEOUT } from '../src/lib/execution.ts';
@@ -128,12 +128,10 @@ for (const mode of [
     // Given
     const root = await temporary(t);
     const bin = await fakeCodex(root);
-    const oldPath = process.env.PATH;
     const oldMode = process.env.FAKE_CONTEXT;
     const record = path.join(root, 'args.json');
 
     t.onTestFinished(() => {
-      process.env.PATH = oldPath;
       delete process.env.FAKE_CODEX_ARGS;
 
       if (oldMode === undefined) {
@@ -142,7 +140,7 @@ for (const mode of [
         process.env.FAKE_CONTEXT = oldMode;
       }
     });
-    process.env.PATH = `${bin}:${oldPath}`;
+    withPath(t, bin);
     process.env.FAKE_CONTEXT = mode;
     process.env.FAKE_CODEX_ARGS = record;
 

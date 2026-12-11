@@ -21,7 +21,7 @@ const valid = {
 
 const declaration = { version: 1, controls: { 'bad-output': valid } };
 
-function declare(control: Record<string, unknown>) {
+function _declare(control: Record<string, unknown>) {
   return { version: 1, controls: { 'bad-output': control } };
 }
 
@@ -45,7 +45,7 @@ test('validateControls expands default and expect to a verdict for every criteri
 
 test('validateControls accepts a control without description or expect', () => {
   // Given
-  const document = declare({ case: 'basic', default: 'ungradable' });
+  const document = _declare({ case: 'basic', default: 'ungradable' });
 
   // When
   const declarations = validateControls(document, cases);
@@ -69,16 +69,16 @@ for (const [name, document] of Object.entries({
   emptyControls: { version: 1, controls: {} },
   controlsList: { version: 1, controls: [valid] },
   unsafeId: { version: 1, controls: { 'bad.id': valid } },
-  controlNotMap: declare(null as any),
-  missingCase: declare({ ...valid, case: undefined }),
-  unknownCase: declare({ ...valid, case: 'unknown' }),
-  unknownKey: declare({ ...valid, extra: true }),
-  descriptionType: declare({ ...valid, description: 1 }),
-  missingDefault: declare({ ...valid, default: undefined }),
-  invalidDefault: declare({ ...valid, default: 'other' }),
-  expectList: declare({ ...valid, expect: ['accurate'] }),
-  unknownCriterion: declare({ ...valid, expect: { other: 'fail' } }),
-  invalidStatus: declare({ ...valid, expect: { accurate: 'other' } }),
+  controlNotMap: _declare(null as any),
+  missingCase: _declare({ ...valid, case: undefined }),
+  unknownCase: _declare({ ...valid, case: 'unknown' }),
+  unknownKey: _declare({ ...valid, extra: true }),
+  descriptionType: _declare({ ...valid, description: 1 }),
+  missingDefault: _declare({ ...valid, default: undefined }),
+  invalidDefault: _declare({ ...valid, default: 'other' }),
+  expectList: _declare({ ...valid, expect: ['accurate'] }),
+  unknownCriterion: _declare({ ...valid, expect: { other: 'fail' } }),
+  invalidStatus: _declare({ ...valid, expect: { accurate: 'other' } }),
 })) {
   test(`validateControls rejects ${name}`, () => {
     // Given

@@ -2,7 +2,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fakeClaude } from '../fake-clis.ts';
-import { put, temporary } from '../helpers.ts';
+import { put, temporary, withPath } from '../helpers.ts';
 import { invoke } from '../../src/lib/execution.ts';
 import { readJSON } from '../../src/lib/utils.ts';
 
@@ -13,13 +13,10 @@ for (const judge of [false, true]) {
     const bin = await fakeClaude(root);
     const schema = await put(root, 'schema.json', '{"type":"object"}\n');
     const record = path.join(root, 'args.json');
-    const oldPath = process.env.PATH;
     const oldRecord = process.env.FAKE_CLAUDE_ARGS;
     const oldToken = process.env.CLAUDE_CODE_OAUTH_TOKEN;
 
     t.onTestFinished(() => {
-      process.env.PATH = oldPath;
-
       for (const [key, value] of [
         ['FAKE_CLAUDE_ARGS', oldRecord],
         ['CLAUDE_CODE_OAUTH_TOKEN', oldToken],
@@ -31,7 +28,7 @@ for (const judge of [false, true]) {
         }
       }
     });
-    process.env.PATH = `${bin}:${oldPath}`;
+    withPath(t, bin);
     process.env.FAKE_CLAUDE_ARGS = record;
     process.env.CLAUDE_CODE_OAUTH_TOKEN = 'placeholder';
 

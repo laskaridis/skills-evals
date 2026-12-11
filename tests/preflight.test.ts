@@ -4,17 +4,13 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { preflight } from '../src/lib/preflight.ts';
 import { fakeCodex } from './fake-clis.ts';
-import { put, temporary } from './helpers.ts';
+import { put, temporary, withPath } from './helpers.ts';
 
 async function environment(t: import('vitest').TestContext) {
   const root = await temporary(t);
   const bin = await fakeCodex(root);
-  const oldPath = process.env.PATH;
 
-  t.onTestFinished(() => {
-    process.env.PATH = oldPath;
-  });
-  process.env.PATH = `${bin}${path.delimiter}${oldPath}`;
+  withPath(t, bin);
   await put(root, 'skill/SKILL.md', '# Synthetic');
   await put(root, 'suite/cases/basic/fixtures/document.md', 'Old');
   await put(root, 'suite/cases/basic/prompt.md', 'Improve');

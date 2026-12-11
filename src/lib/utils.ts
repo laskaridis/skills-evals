@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import * as fs from 'node:fs/promises';
 import path from 'node:path';
 
-/** JSON from agent CLI traces and historical results is validated at runtime. */
+/** JSON from agent CLI traces, validated at runtime. */
 export type JsonRecord = Record<string, any>;
 
 /**

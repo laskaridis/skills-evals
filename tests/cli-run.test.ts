@@ -11,7 +11,7 @@ import { put, putControl } from './helpers.ts';
 
 test('orchestrator with no-checks never runs the suite checks', async (t) => {
   // Given
-  const { args, deps, suite } = await environment(t);
+  const { args, deps, suite, first } = await environment(t);
 
   await put(
     suite,
@@ -20,10 +20,7 @@ test('orchestrator with no-checks never runs the suite checks', async (t) => {
   );
 
   // When
-  const result = await main(
-    [...args, '--no-checks', '--case', 'a-first'],
-    deps,
-  );
+  const result = await main([...args, '--no-checks', '--case', first], deps);
   const saved = await readJSON(path.join(result!.directory, 'results.json'));
 
   // Then
@@ -34,15 +31,12 @@ test('orchestrator with no-checks never runs the suite checks', async (t) => {
 
 test('orchestrator with no-checks never loads the suite checks module', async (t) => {
   // Given
-  const { args, deps, suite } = await environment(t);
+  const { args, deps, suite, first } = await environment(t);
 
   await put(suite, 'checks.ts', "throw new Error('checks loaded');");
 
   // When
-  const result = await main(
-    [...args, '--no-checks', '--case', 'a-first'],
-    deps,
-  );
+  const result = await main([...args, '--no-checks', '--case', first], deps);
 
   // Then
   assert.equal(result!.results.settings.checks_mode, 'skipped');
@@ -54,7 +48,7 @@ test('orchestrator with no-checks never loads the suite checks module', async (t
 
 test('orchestrator runs sorted cases and archives exact inputs without credentials', async (t) => {
   // Given
-  const { args, deps } = await environment(t);
+  const { args, deps, first, last } = await environment(t);
   const calls: TransportCall[] = [];
 
   await put(process.env.CODEX_HOME!, 'auth.json', 'SYNTHETIC AUTH');
@@ -68,7 +62,7 @@ test('orchestrator runs sorted cases and archives exact inputs without credentia
   // Then
   assert.deepEqual(
     result!.results.cases.map((c) => c.case),
-    ['a-first', 'z-last'],
+    [first, last],
   );
 
   assert.equal(result!.results.format_version, 3);
@@ -88,7 +82,7 @@ test('orchestrator runs sorted cases and archives exact inputs without credentia
 
 test('orchestrator single selection calibrates only the selected case controls', async (t) => {
   // Given
-  const { args, deps, suite } = await environment(t);
+  const { args, deps, suite, first } = await environment(t);
 
   await put(
     suite,
@@ -96,39 +90,36 @@ test('orchestrator single selection calibrates only the selected case controls',
     "export const checkCase = () => ({status:'pass',failures:[]});",
   );
   await put(suite, 'README.md', 'Suite');
-  await putControl(suite, 'a-first');
+  await putControl(suite, first);
 
   // When
-  const result = await main(
-    [...args, '--case', 'a-first', '--calibrate'],
-    deps,
-  );
+  const result = await main([...args, '--case', first, '--calibrate'], deps);
 
   // Then
   assert.equal(result!.results.cases.length, 1);
   assert.equal(result!.results.cases[0].checks.status, 'pass');
 
   assert.equal(result!.results.calibration!.status, 'pass');
-  assert.equal(result!.results.calibration!.controls![0].case, 'a-first');
+  assert.equal(result!.results.calibration!.controls![0].case, first);
 });
 
 test('orchestrator runs a no-skill baseline', async (t) => {
   // Given
-  const { deps } = await environment(t);
+  const { deps, first, prompt } = await environment(t);
   const calls: TransportCall[] = [];
 
   deps.transport = fakeTransport({}, calls);
 
   // When
   const baseline = await main(
-    ['synthetic', '--model', 'fake', '--no-skill', '--case', 'a-first'],
+    ['synthetic', '--model', 'fake', '--no-skill', '--case', first],
     deps,
   );
 
   // Then
   assert.equal(baseline!.results.skill_hash, 'none');
   assert.equal(baseline!.results.settings.skill_mode, 'none');
-  assert.equal(calls[0].prompt, 'Improve');
+  assert.equal(calls[0].prompt, prompt);
 });
 
 test('calibration without module is unavailable and infrastructure failures set exit 2', async (t) => {

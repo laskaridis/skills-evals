@@ -5,7 +5,7 @@ import {
   capture,
   caseResult,
   ESCAPE,
-  finding,
+  verdict,
   useTerminal,
 } from './helpers.ts';
 
@@ -15,7 +15,7 @@ test('printSummary reports PASSED with the report path and no escape codes off a
   // Given
   const lines = capture();
   const results: any = {
-    cases: [caseResult('ok', 'pass', [finding('a', 'pass')])],
+    cases: [caseResult('ok', 'pass', [verdict('a', 'pass')])],
   };
 
   // When
@@ -33,7 +33,7 @@ test('printSummary reports failure when a requirement fails', () => {
   // Given
   const lines = capture();
   const results: any = {
-    cases: [caseResult('ok', 'pass', [finding('a', 'fail')])],
+    cases: [caseResult('ok', 'pass', [verdict('a', 'fail')])],
   };
 
   // When
@@ -49,8 +49,8 @@ test('printSummary counts errored cases and reports FAILED', () => {
   const lines = capture();
   const results: any = {
     cases: [
-      caseResult('ok', 'pass', [finding('a', 'pass')]),
-      caseResult('execution_error', 'pass', [finding('a', 'ungradable')]),
+      caseResult('ok', 'pass', [verdict('a', 'pass')]),
+      caseResult('execution_error', 'pass', [verdict('a', 'ungradable')]),
     ],
   };
 
@@ -68,7 +68,7 @@ test('printSummary omits the errored count when there are none', () => {
   // Given
   const lines = capture();
   const results: any = {
-    cases: [caseResult('ok', 'pass', [finding('a', 'pass')])],
+    cases: [caseResult('ok', 'pass', [verdict('a', 'pass')])],
   };
 
   // When
@@ -82,7 +82,7 @@ test('printSummary counts a case with skipped checks and passing requirements as
   // Given
   const lines = capture();
   const results: any = {
-    cases: [caseResult('ok', 'skipped', [finding('a', 'pass')])],
+    cases: [caseResult('ok', 'skipped', [verdict('a', 'pass')])],
   };
 
   // When
@@ -98,7 +98,7 @@ test('printSummary counts a case with skipped checks and a failing requirement a
   // Given
   const lines = capture();
   const results: any = {
-    cases: [caseResult('ok', 'skipped', [finding('a', 'fail')])],
+    cases: [caseResult('ok', 'skipped', [verdict('a', 'fail')])],
   };
 
   // When
@@ -112,7 +112,7 @@ test('printSummary does not report PASSED when calibration disagrees', () => {
   // Given
   const lines = capture();
   const results: any = {
-    cases: [caseResult('ok', 'pass', [finding('a', 'pass')])],
+    cases: [caseResult('ok', 'pass', [verdict('a', 'pass')])],
     calibration: { status: 'grader_disagreement' },
   };
 
@@ -128,7 +128,7 @@ test('printSummary reports FAILED on an infrastructure failure', () => {
   // Given
   const lines = capture();
   const results: any = {
-    cases: [caseResult('ok', 'pass', [finding('a', 'pass')])],
+    cases: [caseResult('ok', 'pass', [verdict('a', 'pass')])],
     calibration: { status: 'harness_error' },
   };
 
@@ -143,7 +143,7 @@ test('printSummary marks calibration as passing', () => {
   // Given
   const lines = capture();
   const results: any = {
-    cases: [caseResult('ok', 'pass', [finding('a', 'pass')])],
+    cases: [caseResult('ok', 'pass', [verdict('a', 'pass')])],
     calibration: { status: 'pass' },
   };
 

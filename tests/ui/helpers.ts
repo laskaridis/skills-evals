@@ -6,6 +6,7 @@
 
 import { afterEach, beforeEach, vi } from 'vitest';
 
+/** The ANSI escape character, for asserting whether output is coloured. */
 export const ESCAPE = String.fromCharCode(27);
 
 /**
@@ -34,6 +35,7 @@ export function useTerminal() {
   });
 }
 
+/** Sets whether stdout is a TTY; `useTerminal` restores the original value after the test. */
 export function setTTY(value: boolean) {
   process.stdout.isTTY = value;
 }
@@ -49,7 +51,8 @@ export function capture() {
   return lines;
 }
 
-export function finding(
+/** Builds one judge verdict for requirement `id` with no evidence. */
+export function verdict(
   id: string,
   state: 'pass' | 'fail' | 'ungradable',
 ): any {
@@ -72,6 +75,7 @@ export function caseResult(
   };
 }
 
+/** Builds a calibration result for control `id` of case `one`. */
 export function control(
   id: string,
   status: string,
