@@ -86,7 +86,7 @@ test('orchestrator runs sorted cases and archives exact inputs without credentia
   await assert.rejects(fs.access(path.join(result!.directory, 'inputs')));
 });
 
-test('orchestrator compares baseline and single selection calibrates only the selected case controls', async (t) => {
+test('orchestrator single selection calibrates only the selected case controls', async (t) => {
   // Given
   const { args, deps, suite } = await environment(t);
 
@@ -98,18 +98,9 @@ test('orchestrator compares baseline and single selection calibrates only the se
   await put(suite, 'README.md', 'Suite');
   await putControl(suite, 'a-first');
 
-  const baseline = await main(args, deps);
-
   // When
   const result = await main(
-    [
-      ...args,
-      '--case',
-      'a-first',
-      '--compare',
-      path.join(baseline!.directory, 'results.json'),
-      '--calibrate',
-    ],
+    [...args, '--case', 'a-first', '--calibrate'],
     deps,
   );
 
@@ -119,24 +110,11 @@ test('orchestrator compares baseline and single selection calibrates only the se
 
   assert.equal(result!.results.calibration!.status, 'pass');
   assert.equal(result!.results.calibration!.controls![0].case, 'a-first');
-
-  assert.deepEqual(result!.results.comparison!.excluded_cases, [
-    'synthetic/z-last',
-  ]);
-
-  assert.ok(result!.results.comparison);
-
-  await assert.rejects(
-    fs.access(path.join(result!.directory, 'baseline.json')),
-    {
-      code: 'ENOENT',
-    },
-  );
 });
 
-test('orchestrator runs a no-skill baseline that a with-skill run can compare against', async (t) => {
+test('orchestrator runs a no-skill baseline', async (t) => {
   // Given
-  const { args, deps } = await environment(t);
+  const { deps } = await environment(t);
   const calls: TransportCall[] = [];
 
   deps.transport = fakeTransport({}, calls);
@@ -146,27 +124,11 @@ test('orchestrator runs a no-skill baseline that a with-skill run can compare ag
     ['synthetic', '--model', 'fake', '--no-skill', '--case', 'a-first'],
     deps,
   );
-  const compared = await main(
-    [
-      ...args,
-      '--case',
-      'a-first',
-      '--compare',
-      path.join(baseline!.directory, 'results.json'),
-    ],
-    deps,
-  );
 
   // Then
   assert.equal(baseline!.results.skill_hash, 'none');
   assert.equal(baseline!.results.settings.skill_mode, 'none');
   assert.equal(calls[0].prompt, 'Improve');
-
-  assert.ok(
-    compared!.results.comparison!.limitations.some((x) =>
-      x.startsWith('With/without-skill comparison'),
-    ),
-  );
 });
 
 test('calibration without module is unavailable and infrastructure failures set exit 2', async (t) => {

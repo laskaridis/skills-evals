@@ -1,5 +1,5 @@
 /**
- * Tests creating the initial results of a run and validating saved results.
+ * Tests creating the initial results of a run.
  *
  * @module
  */
@@ -8,7 +8,7 @@ import { test, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import type { RunOptions } from '../src/lib/arguments.ts';
-import { buildRunResults, normalizeResults } from '../src/lib/results.ts';
+import { buildRunResults } from '../src/lib/results.ts';
 import { TIMEOUT } from '../src/lib/execution.ts';
 import { getAgent } from '../src/lib/agents.ts';
 import { temporary, put, fixture } from './helpers.ts';
@@ -127,37 +127,3 @@ test('buildRunResults records a no-checks run', async (t) => {
   // Then
   assert.equal(results.settings.checks_mode, 'skipped');
 });
-
-test('normalization returns current results unchanged', () => {
-  // Given
-  const current = { format_version: 3, skill: 'synthetic', cases: [] };
-
-  // When
-  const normalized = normalizeResults(current);
-
-  // Then
-  assert.equal(normalized, current);
-});
-
-for (const value of [
-  null,
-  {},
-  { cases: [], format_version: 99 },
-  { format_version: 2, skill: 'x', cases: [] },
-  {
-    format_version: 3,
-    skill: 'x',
-    cases: [{ case: 'c', execution: {}, checks: {}, judge: {} }],
-  },
-  { format_version: 3, cases: [] },
-  { format_version: 3, skill: 'x', cases: [{}] },
-  { format_version: 1, cases: [{}] },
-]) {
-  test(`unsupported results ${JSON.stringify(value)}`, () => {
-    // When
-    const act = () => normalizeResults(value);
-
-    // Then
-    assert.throws(act);
-  });
-}

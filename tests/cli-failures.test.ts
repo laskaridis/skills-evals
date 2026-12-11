@@ -29,11 +29,6 @@ for (const [name, mutate, extra] of [
     ['--calibrate'],
   ],
   [
-    'bad baseline',
-    (e) => put(e.root, 'baseline.json', '{"format_version":99,"cases":[]}'),
-    ['--compare', 'BASELINE'],
-  ],
-  [
     'non-directory skill',
     async (e) => {
       await fs.rm(path.join(e.root, 'skill'), { recursive: true });
@@ -82,12 +77,8 @@ for (const [name, mutate, extra] of [
       throw new Error('must not call');
     };
 
-    const flags = extra.map((x) =>
-      x === 'BASELINE' ? path.join(e.root, 'baseline.json') : x,
-    );
-
     // When
-    const result = main([...e.args, ...flags], e.deps);
+    const result = main([...e.args, ...extra], e.deps);
 
     // Then
     await assert.rejects(result);

@@ -147,47 +147,10 @@ export function report(results: RunResults) {
     }
   }
 
-  if (results.comparison) {
-    const c = results.comparison;
-
-    lines.push(
-      '',
-      '## Baseline comparison',
-      '',
-      '| Case | Channel / requirement | Previous | Current | Change |',
-      '|---|---|---|---|---|',
-      ...c.changes.map(
-        (row) =>
-          `| ${row.skill}/${row.case} | ${row.channel}${row.requirement ? ` / ${row.requirement}` : ''} | ${_cell(row.before)} | ${_cell(row.after)} | ${row.direction} |`,
-      ),
-    );
-
-    for (const key of [
-      'added_cases',
-      'removed_cases',
-      'excluded_cases',
-      'added_requirements',
-      'removed_requirements',
-    ] as const) {
-      for (const value of c[key]) {
-        lines.push(
-          '',
-          `- ${key}: ${typeof value === 'string' ? value : `${value.skill}/${value.case}/${value.id}`}`,
-        );
-      }
-    }
-
-    lines.push('', ...c.limitations.map((l) => `- Limitation: ${l}`));
-  }
-
   lines.push(
     '',
     'A completed experiment can contain quality failures or grader disagreements. Infrastructure failures use exit code 2. One run per case is exploratory; repeat before trusting marginal changes. No aggregate score or release gate.',
     '',
   );
   return lines.join('\n');
-}
-
-function _cell(value: unknown) {
-  return String(value).replaceAll('|', '\\|').replaceAll('\n', ' ');
 }

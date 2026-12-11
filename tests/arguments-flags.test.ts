@@ -24,8 +24,6 @@ test('arguments resolve defaults and all supported overrides', async (t) => {
       'medium',
       '--skill',
       'candidate',
-      '--compare',
-      'baseline.json',
       '--case',
       'complete',
       '--calibrate',
@@ -41,7 +39,6 @@ test('arguments resolve defaults and all supported overrides', async (t) => {
   assert.equal(a.skill, path.join(root, 'skills/plan'));
 
   assert.equal(b.skill, path.join(root, 'candidate'));
-  assert.equal(b.compare, path.join(root, 'baseline.json'));
   assert.equal(b.case, 'complete');
   assert.equal(b.calibrate, true);
   assert.equal(b.judgeReasoning, 'medium');

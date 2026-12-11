@@ -38,7 +38,6 @@ export function buildProgram() {
     .addOption(value('--judge-model <model>', 'judge model'))
     .addOption(value('--reasoning <effort>', 'agent reasoning effort'))
     .addOption(value('--judge-reasoning <effort>', 'judge reasoning effort'))
-    .addOption(value('--compare <file>', 'results file to compare against'))
     .option('--calibrate', 'calibrate the judge with its controls')
     .option('--create', 'scaffold the case given by --case')
     .addOption(value('--skills-dir <dir>', 'directory holding the skills'))

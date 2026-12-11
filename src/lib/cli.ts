@@ -13,7 +13,6 @@ import { getAgent } from './agents.ts';
 import { argumentsFor } from './arguments.ts';
 import { createCase, loadCases } from './cases.ts';
 import { loadDeterministicChecksFor } from './checks.ts';
-import { compareResults } from './comparison.ts';
 import { loadJudgeControls } from './controls.ts';
 import { HARNESS_VERSION } from './package.ts';
 import { preflight } from './preflight.ts';
@@ -68,7 +67,7 @@ export async function main(
   options.transport = transport;
   const agent = getAgent(options.agent);
   const suite = path.join(options.suitesDir, options.skillName);
-  const { previous, cliVersion } = await preflight(options, suite);
+  const { cliVersion } = await preflight(options, suite);
 
   const started = Date.now();
   const runId =
@@ -98,10 +97,6 @@ export async function main(
 
   const persist = async () => {
     results.observed_settings = observedSettings(results);
-
-    if (previous) {
-      results.comparison = compareResults(previous, results);
-    }
 
     await writeJSON(path.join(directory, 'results.json'), results);
     await fs.writeFile(path.join(directory, 'report.md'), report(results));

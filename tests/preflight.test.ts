@@ -28,7 +28,7 @@ async function environment(t: import('vitest').TestContext) {
   return { root, options, suite: path.join(root, 'suite') };
 }
 
-test('preflight resolves cases, baseline, and CLI version', async (t) => {
+test('preflight resolves cases and CLI version', async (t) => {
   // Given
   const { options, suite } = await environment(t);
 
@@ -40,7 +40,6 @@ test('preflight resolves cases, baseline, and CLI version', async (t) => {
     result.definedCases.map((c) => c.id),
     ['basic'],
   );
-  assert.equal(result.previous, null);
   assert.equal(result.cliVersion, 'fake-codex');
 });
 
@@ -100,19 +99,6 @@ test('preflight validates controls only when calibrating', async (t) => {
   // Then
   assert.equal(skipped.definedCases.length, 1);
   await assert.rejects(act, /at least one control/);
-});
-
-test('preflight rejects a malformed baseline', async (t) => {
-  // Given
-  const { root, options, suite } = await environment(t);
-
-  options.compare = await put(root, 'bad.json', '{}');
-
-  // When
-  const act = () => preflight(options, suite);
-
-  // Then
-  await assert.rejects(act, /Unsupported baseline format/);
 });
 
 test('preflight rejects a skill directory without SKILL.md', async (t) => {

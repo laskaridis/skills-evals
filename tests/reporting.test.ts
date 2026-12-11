@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { report } from '../src/lib/reporting.ts';
 import { run } from './run-results-fixture.ts';
 
-test('reports include relevant evidence links and escape comparison cells', () => {
+test('reports include relevant evidence links', () => {
   // Given
   const value = run();
   const c = value.cases[0];
@@ -38,34 +38,6 @@ test('reports include relevant evidence links and escape comparison cells', () =
     ],
   };
 
-  value.comparison = {
-    changes: [
-      {
-        skill: 'x',
-        case: 'basic',
-        channel: 'requirement',
-        requirement: 'works',
-        before: 'a|b\nc',
-        after: 'fail',
-        direction: 'regression',
-      },
-      {
-        skill: 'x',
-        case: 'basic',
-        channel: 'execution',
-        before: 'ok',
-        after: 'timeout',
-        direction: 'availability_change',
-      },
-    ],
-    limitations: ['Limited'],
-    added_cases: ['x/added'],
-    removed_cases: [],
-    excluded_cases: [],
-    added_requirements: [{ skill: 'x', case: 'basic', id: 'works' }],
-    removed_requirements: [],
-  };
-
   // When
   const text = report(value);
 
@@ -76,10 +48,6 @@ test('reports include relevant evidence links and escape comparison cells', () =
     'Check failed',
     'expected pass; observed fail',
     'observed unavailable',
-    'a\\|b c',
-    'added_cases: x/added',
-    'x/basic/works',
-    'Limitation: Limited',
   ]) {
     assert.ok(text.includes(expected), expected);
   }

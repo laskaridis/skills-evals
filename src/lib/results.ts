@@ -1,23 +1,19 @@
 /**
  * Defines the results format of a run, as saved in `results.json`: creates the
- * initial results of a run and validates previously saved ones.
+ * initial results of a run.
  *
  * @module
  */
 
 import type { Agent } from './agents/agent.ts';
 import type { CaseResult } from './run-case.ts';
-import type { Comparison } from './comparison.ts';
 import type { CalibrationResult } from './calibration.ts';
-import { object, type JsonRecord } from './utils.ts';
+import type { JsonRecord } from './utils.ts';
 import { gitState } from './git.ts';
 import { hashInputs, hashSkill } from './run-inputs.ts';
 import { TIMEOUT, type ExecutionOptions } from './execution.ts';
 
-/**
- * Persisted result of a run. `format_version` must equal `RESULTS_VERSION`;
- * other versions are rejected when loading a baseline.
- */
+/** Persisted result of a run. `format_version` is `RESULTS_VERSION`. */
 export interface RunResults {
   format_version: number;
   skill: string;
@@ -33,7 +29,6 @@ export interface RunResults {
   harness_version?: string;
   observed_settings?: JsonRecord;
   calibration?: CalibrationResult;
-  comparison?: Comparison;
   cancelled?: boolean;
 }
 
@@ -107,40 +102,6 @@ export async function buildRunResults({
     },
     cases: [],
   };
-}
-
-/**
- * Validates parsed results, such as a baseline file, and returns the same
- * object. Only the `RESULTS_VERSION` format is accepted; throws on any other.
- *
- * Checks only `format_version`, `skill`, `cases` and, per case, `case`,
- * `execution`, `checks` and `judge.verdicts`. Other fields are not validated.
- */
-export function normalizeResults(value: unknown): RunResults {
-  if (!object(value) || !Array.isArray(value.cases)) {
-    throw new Error('Unsupported baseline format: missing cases');
-  }
-
-  if (value.format_version !== RESULTS_VERSION) {
-    throw new Error(
-      `Unsupported baseline format: found version ${value.format_version}, expected version ${RESULTS_VERSION}`,
-    );
-  }
-
-  if (
-    typeof value.skill !== 'string' ||
-    value.cases.some(
-      (c) =>
-        typeof c.case !== 'string' ||
-        !c.execution ||
-        !c.checks ||
-        !Array.isArray(c.judge?.verdicts),
-    )
-  ) {
-    throw new Error(`Invalid version-${RESULTS_VERSION} results`);
-  }
-
-  return value as RunResults;
 }
 
 const RESULTS_VERSION = 3;

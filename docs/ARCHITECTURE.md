@@ -70,7 +70,6 @@ Modules in `src/lib/`, grouped by concern:
 | `judging`     | `judging.ts`                                                                                                   |
 | `calibration` | `calibration.ts`                                                                                               |
 | `results`     | `results.ts`, `run-inputs.ts` (hashes)                                                                         |
-| `comparison`  | `comparison.ts`, `comparison-limitations.ts`                                                                   |
 | `reporting`   | `reporting.ts` (`report.md`, observed settings)                                                                |
 | `ui`          | `ui/*.ts` (terminal output)                                                                                    |
 
@@ -80,7 +79,7 @@ group. Dotted arrows are type-only imports. The shared helpers `utils.ts`,
 
 ```mermaid
 flowchart TD
-  cli --> agents & arguments & calibration & cases & checks & comparison
+  cli --> agents & arguments & calibration & cases & checks
   cli --> controls & preflight & reporting & results & runCase & ui
   cli -.-> execution
 
@@ -105,15 +104,12 @@ flowchart TD
   controls -.-> cases & judging
 
   results --> checks & execution
-  results -.-> agents & calibration & comparison & runCase
-
-  comparison --> results
-  comparison -.-> runCase
+  results -.-> agents & calibration & runCase
 
   reporting -.-> results
 
   ui --> reporting
-  ui -.-> calibration & comparison & execution & judging & results & runCase
+  ui -.-> calibration & execution & judging & results & runCase
 ```
 
 ## Execution flow
@@ -144,7 +140,7 @@ CLI args + config      flag > --config > suite config.yml > skills-evals.config.
   ▼
  [4] Calibration        --calibrate: judge controls
   ▼
- [5] Persist            results.json · report.md · baseline comparison (--compare)
+ [5] Persist            results.json · report.md
                        exit 2 if infrastructureFailure()
 ```
 
@@ -180,7 +176,7 @@ evals/skills/<skill>/
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `cases/<id>/`        | One scenario; `<id>` is the name passed to `--case`. Safe names only. No `.git`, symlinks or non-regular files.                                                                                                                                                                                                                                                            |
 | `prompt.md`          | The user request. The harness prepends the explicit `$<skill>` invocation. Write it as a real request; do not mention the checklist.                                                                                                                                                                                                                                       |
-| `expected.md`        | Requirements the quality judge grades: one `- [id] text` each, indented lines continue it. IDs are stable and unique, since results and `--compare` key on them.                                                                                                                                                                                                           |
+| `expected.md`        | Requirements the quality judge grades: one `- [id] text` each, indented lines continue it. IDs are stable and unique, since results key on them.                                                                                                                                                                                                                           |
 | `fixtures/`          | Starting workspace, copied as-is and committed in a temp git repo. Mirror the layout the skill expects (e.g. `specs/…`). Fixture edits are allowed unless a suite-specific validator rejects them. Use `.gitkeep` for an empty fixtures directory.                                                                                                                         |
 | `checks.ts`          | Optional deterministic checks (output files, schema, protected inputs). Export `checkCase`, which receives `{caseId, workspace, initialSnapshot, finalResponse}` and returns `{status: pass \| fail, failures[]}`. The result goes to the judge as evidence. May be `checks.mts`, `checks.js` or `checks.mjs` instead; at most one per suite.                              |
 | `judge-controls/`    | Optional known good and bad controls for `--calibrate`. `controls.yml` declares each control (`case`, `description`, `default` and `expect` verdicts); `fixtures/<control>/` holds its `final-message.md` and optional `skill-output-files/`. Include flawed outputs that look plausible. See [Check the judge with controls](ADD_CASES.md#check-the-judge-with-controls). |
@@ -201,8 +197,7 @@ calibration/<control>/
 ```
 
 `results.json` records `skill_hash`, `inputs_hash`, the requested
-settings and the settings observed by the CLI. `--compare` uses these to report
-which differences limit the comparison.
+settings and the settings observed by the CLI.
 
 ### Case statuses
 

@@ -72,18 +72,6 @@ export function caseResult(
   };
 }
 
-export function emptyComparison(): any {
-  return {
-    limitations: [],
-    changes: [],
-    added_cases: [],
-    removed_cases: [],
-    excluded_cases: [],
-    added_requirements: [],
-    removed_requirements: [],
-  };
-}
-
 export function control(
   id: string,
   status: string,

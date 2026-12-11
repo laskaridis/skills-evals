@@ -112,10 +112,6 @@ export function argumentsFor(argv: string[], cwd = process.cwd()): RunOptions {
     options.skill = path.join(options.skillsDir, options.skillName);
   }
 
-  if (options.compare) {
-    options.compare = path.resolve(cwd, options.compare);
-  }
-
   return options;
 }
 
@@ -165,7 +161,6 @@ function _parseArguments(argv: string[], cwd: string) {
     judgeModel: flags.judgeModel,
     reasoning: flags.reasoning,
     judgeReasoning: flags.judgeReasoning,
-    compare: flags.compare,
     calibrate: flags.calibrate === true,
     create: flags.create,
     help: flags.help,

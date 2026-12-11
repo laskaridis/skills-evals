@@ -76,7 +76,6 @@ Use it for anything whose correct form can vary in wording.
 - Headings, ordinary bullets, duplicate IDs, empty requirements, and other syntax
   are rejected with file and line number.
 - Keep an ID when rewording the same requirement; use a new ID for a new one.
-  Comparisons key on IDs.
 
 The harness verifies that every expected ID appears exactly once in the judge's
 response and that no unexpected IDs appear. The checklist is covered by
