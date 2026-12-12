@@ -95,11 +95,10 @@ test('reports flag cancelled runs as partial', () => {
   assert.ok(!plain.includes('Cancelled'));
 });
 
-test('reports identify a no-skill run instead of a skill hash', () => {
+test('reports identify a no-skill run', () => {
   // Given
   const value = run();
 
-  value.skill_hash = 'none';
   value.settings.skill_mode = 'none';
 
   // When
@@ -111,7 +110,6 @@ test('reports identify a no-skill run instead of a skill hash', () => {
       'Skill: none (baseline run, skill not installed or invoked).',
     ),
   );
-  assert.ok(!text.includes('Skill SHA-256'));
 });
 
 test('reports state that the suite checks were skipped', () => {

@@ -9,7 +9,7 @@ import * as fs from 'node:fs/promises';
 import path from 'node:path';
 import { listFixtureFiles } from './case-fixtures.ts';
 import { parseChecklist } from './checklist.ts';
-import { nonempty, sha, snapshot } from './utils.ts';
+import { nonempty } from './utils.ts';
 
 /** A single expected behavior of a case, identified by a stable `id`. */
 export interface Requirement {
@@ -25,7 +25,6 @@ export interface CaseDefinition {
   prompt: string;
   requirements: Requirement[];
   expectedMarkdown?: string;
-  inputHash: string;
 }
 
 /**
@@ -152,7 +151,6 @@ async function _loadCase(
       expectedMarkdown,
       path.join(directory, 'expected.md'),
     ),
-    inputHash: sha(JSON.stringify(await snapshot(directory))),
   };
 }
 

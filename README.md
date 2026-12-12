@@ -165,20 +165,12 @@ A suite may have one check hook (`checks.ts`, `checks.mts`, `checks.js` or
 package:
 
 ```ts
-import {
-  snapshot,
-  type CheckContext,
-  type CheckResult,
-} from '@laskaridis/skills-evals';
+import type { CheckContext, CheckResult } from '@laskaridis/skills-evals';
 
-export async function checkCase({
-  workspace,
-  initialSnapshot,
-}: CheckContext): Promise<CheckResult> {
-  const after = await snapshot(workspace);
-  const failures = Object.keys(initialSnapshot)
-    .filter((file) => after[file] !== initialSnapshot[file])
-    .map((file) => `Input modified or deleted: ${file}`);
+export function checkCase({ changedFiles }: CheckContext): CheckResult {
+  const failures = changedFiles
+    .filter((file) => file !== 'README.md')
+    .map((file) => `Only README.md may change: ${file}`);
 
   return { status: failures.length ? 'fail' : 'pass', failures };
 }
@@ -234,12 +226,11 @@ Invocation directories keep `prompt.txt`, `trace.jsonl`, `stderr.txt`,
 `final.txt`, and `execution.json`; judge directories add `bundle.json`, the
 rubric, schema, and `finding.json`. Start with `final.txt` for a response,
 `bundle.json` for what the judge saw, and `stderr.txt` for failures. Results
-also retain requested and observed settings, input hashes, and raw usage. Runs
-read the skill, cases, grading inputs, and suite hooks from the live sources;
-nothing is copied into the run folder. `skill_hash`, `inputs_hash`,
-`harness_version` and `harness_git` (the Git state of the project directory)
-identify the versions used, so they show whether two runs are comparable, but
-the artifacts alone do not replay a run. Editing the skill or cases while a run
+also retain requested and observed settings and raw usage. Runs read the
+skill, cases, grading inputs, and suite hooks from the live sources; nothing is
+copied into the run folder. `harness_version` and `harness_git` (the Git state
+of the project directory) identify the versions used, but the artifacts alone
+do not replay a run. Editing the skill or cases while a run
 is in progress affects that run.
 
 ## Measure the skill's value
@@ -256,7 +247,7 @@ npx skills-evals plan --model YOUR_MODEL
 ```
 
 The agent receives the unmodified `prompt.md` in a workspace holding only the
-fixtures. `results.json` records `skill_mode: none` and `skill_hash: none`.
+fixtures. `results.json` records `skill_mode: none`.
 
 Before reading a difference as the skill's value, check that:
 

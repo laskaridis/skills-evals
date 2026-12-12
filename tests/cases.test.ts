@@ -47,16 +47,13 @@ test('case discovery sorts, omits packaging markers, and handles empty inputs', 
   // When
   const cases = await loadCases(root, 'skill');
 
-  await put(root, 'cases/a-first/fixtures/new.md', 'Changed');
-  const changed = await loadCases(root, 'skill');
-
   // Then
   assert.deepEqual(
     initial.map((c) => c.id),
     ['a-first', 'z-last'],
   );
   assert.deepEqual(initial[0].fixtureFiles, []);
-  assert.notEqual(changed[0].inputHash, cases[0].inputHash);
+  assert.deepEqual(cases[0].fixtureFiles, []);
 });
 
 for (const [name, mutate, pattern] of [

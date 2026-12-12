@@ -7,7 +7,7 @@
 
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { optionalStat, type Snapshot } from './utils.ts';
+import { optionalStat } from './utils.ts';
 
 /**
  * Outcome of a case's deterministic checks. 'pass' has no failures, 'fail' has at
@@ -26,7 +26,8 @@ export interface CheckResult {
 export interface CheckContext {
   caseId: string;
   workspace: string;
-  initialSnapshot: Snapshot;
+  /** Files the agent added, modified or deleted, as sorted paths relative to `workspace`. */
+  changedFiles: string[];
   finalResponse: string;
 }
 
@@ -34,17 +35,6 @@ export interface CheckContext {
 export type CheckCase = (
   context: CheckContext,
 ) => CheckResult | Promise<CheckResult>;
-
-/**
- * File names a suite's check hook may use. A suite has at most one. TypeScript
- * hooks load through Node's type stripping, so they must use erasable syntax.
- */
-export const CHECKS_FILES = [
-  'checks.ts',
-  'checks.mts',
-  'checks.js',
-  'checks.mjs',
-];
 
 /**
  * Loads the suite's optional check hook module.
@@ -87,3 +77,7 @@ export async function loadDeterministicChecksFor(suite: string) {
 
   return hooks;
 }
+
+// File names a suite's check hook may use. A suite has at most one. TypeScript
+// hooks load through Node's type stripping, so they must use erasable syntax.
+const CHECKS_FILES = ['checks.ts', 'checks.mts', 'checks.js', 'checks.mjs'];

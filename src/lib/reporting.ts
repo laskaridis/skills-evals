@@ -60,9 +60,9 @@ export function report(results: RunResults) {
       : []),
     `Agent: ${results.settings.model} (${results.settings.reasoning}); judge: ${results.settings.judge_model} (${results.settings.judge_reasoning}).`,
     `CLI: ${results.settings.agent ?? 'codex'} ${results.settings.cli_version}; Node: ${results.settings.node_version}.`,
-    results.settings.skill_mode === 'none'
-      ? 'Skill: none (baseline run, skill not installed or invoked).'
-      : `Skill SHA-256: \`${results.skill_hash}\`.`,
+    ...(results.settings.skill_mode === 'none'
+      ? ['Skill: none (baseline run, skill not installed or invoked).']
+      : []),
     ...(results.settings.checks_mode === 'skipped'
       ? ['Checks: skipped (--no-checks).']
       : []),

@@ -114,7 +114,6 @@ export async function fixture(
       id: 'basic',
       fixtures,
       fixtureFiles: ['document.md'],
-      inputHash: 'fixture-hash',
       prompt: 'Improve document.',
       requirements,
     },

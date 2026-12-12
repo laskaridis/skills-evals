@@ -12,12 +12,6 @@ import path from 'node:path';
 /** JSON from agent CLI traces, validated at runtime. */
 export type JsonRecord = Record<string, any>;
 
-/**
- * Workspace file snapshot: relative path to the SHA-256 hash of the file's
- * content, or 'NON_REGULAR_FILE' for non-regular entries.
- */
-export type Snapshot = Record<string, string>;
-
 /** Returns the hex SHA-256 digest of `data`. */
 export const sha = (data: string | Buffer) =>
   createHash('sha256').update(data).digest('hex');
@@ -86,25 +80,6 @@ export async function files(
     } else {
       result.push(relative);
     }
-  }
-
-  return result;
-}
-
-/**
- * Hashes every entry under `root` without following links. Compare a snapshot
- * taken before and after a run to find changed, added and removed files.
- */
-export async function snapshot(root: string): Promise<Snapshot> {
-  const result: Snapshot = {};
-
-  for (const file of await files(root)) {
-    const absolute = path.join(root, file);
-    const stat = await fs.lstat(absolute);
-
-    result[file] = stat.isFile()
-      ? sha(await fs.readFile(absolute))
-      : 'NON_REGULAR_FILE';
   }
 
   return result;

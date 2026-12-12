@@ -19,7 +19,6 @@ export const run = (): any => ({
 function _caseResult(): any {
   return {
     case: 'basic',
-    input_hash: 'same',
     execution: { status: 'ok', calls: [{}] },
     checks: { status: 'pass', failures: [] },
     judge: {

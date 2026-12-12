@@ -77,20 +77,17 @@ export async function main(
   await fs.mkdir(directory, { recursive: true });
   const cases = await loadCases(suite, options.skillName, agent.skillDir);
 
-  // Everything loads from the live sources; skill_hash and inputs_hash record
-  // which versions this run used.
   options.checkCase = options.noChecks
     ? undefined
     : (await loadDeterministicChecksFor(suite))?.checkCase;
   const controls = options.calibrate
     ? await loadJudgeControls(suite, cases)
     : null;
-  const results = await buildRunResults({
+  const results = buildRunResults({
     options,
     agent,
     runId,
     cliVersion,
-    suite,
     repo: cwd,
     harness: HARNESS_VERSION,
   });

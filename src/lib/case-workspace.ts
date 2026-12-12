@@ -8,7 +8,7 @@ import type { CaseDefinition } from './cases.ts';
 import * as fs from 'node:fs/promises';
 import path from 'node:path';
 import { gitInit } from './git.ts';
-import { files, readablePath, snapshot, type Snapshot } from './utils.ts';
+import { files, readablePath } from './utils.ts';
 import { copyTree } from './workspace.ts';
 
 /** A skill to install into a workspace. */
@@ -22,14 +22,12 @@ export interface InstalledSkill {
 /**
  * Fills the empty `workspace` with the skill (if given) and the case's fixture
  * files, then makes it a git repository.
- *
- * @returns The snapshot of the workspace before the agent runs.
  */
 export async function prepareWorkspace(
   workspace: string,
   item: CaseDefinition,
   skill?: InstalledSkill,
-): Promise<Snapshot> {
+): Promise<void> {
   if (skill) {
     await copyTree(skill.source, path.join(workspace, skill.target));
   }
@@ -42,7 +40,6 @@ export async function prepareWorkspace(
   }
 
   gitInit(workspace);
-  return snapshot(workspace);
 }
 
 /**

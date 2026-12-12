@@ -10,7 +10,8 @@ import type { CheckCase, CheckResult } from './checks.ts';
 import * as fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { writeJSON, type Snapshot } from './utils.ts';
+import { writeJSON } from './utils.ts';
+import { gitChangedFiles, gitTree } from './git.ts';
 import { archiveWorkspace } from './workspace.ts';
 import { getAgent } from './agents.ts';
 import { prepareWorkspace, workspaceContents } from './case-workspace.ts';
@@ -33,7 +34,6 @@ export interface CaseOptions extends JudgeOptions {
 /** Full result of one case: agent calls, checks and the judge result with its verdicts. */
 export interface CaseResult {
   case: string;
-  input_hash?: string;
   execution: { status: string; calls: Execution[]; error?: string };
   checks: CheckResult;
   judge: JudgeResult;
@@ -60,14 +60,14 @@ export async function runCase(
   const workspace = await fs.mkdtemp(
     path.join(os.tmpdir(), `skill-eval-${item.id}-`),
   );
+  const baseline = `${workspace}.baseline`;
   const result: CaseResult = {
     case: item.id,
-    input_hash: item.inputHash,
     execution: { status: 'not_run', calls: [] },
     checks: { status: 'not_run', failures: [] },
     judge: { status: 'not_run', verdicts: [] },
   };
-  let initial: Snapshot | null = null;
+  let initial: string | null = null;
   let finalResponse = '';
   let checksRan = false;
   let invokingAgent = false;
@@ -87,10 +87,21 @@ export async function runCase(
     }
 
     checksRan = true;
+    let changedFiles: string[];
+
+    // Also runs from `finally`, so it must not throw.
+    try {
+      changedFiles = gitChangedFiles(workspace, baseline, initial);
+    } catch (error: any) {
+      result.checks = { status: 'error', failures: [error.message] };
+      result.harness_error = error.message;
+      return;
+    }
+
     const { checks, error } = await runChecks(options.checkCase, {
       caseId: item.id,
       workspace,
-      initialSnapshot: initial,
+      changedFiles,
       finalResponse,
     });
 
@@ -102,13 +113,14 @@ export async function runCase(
   };
 
   try {
-    initial = await prepareWorkspace(
+    await prepareWorkspace(
       workspace,
       item,
       options.noSkill
         ? undefined
         : { source: options.skill, target: skillPath },
     );
+    initial = gitTree(workspace, baseline);
     const inputFiles = await workspaceContents(workspace, skillPath);
     const prompt = options.noSkill
       ? item.prompt
@@ -164,6 +176,7 @@ export async function runCase(
       await writeJSON(path.join(directory, 'result.json'), result);
     } finally {
       await fs.rm(workspace, { recursive: true, force: true });
+      await fs.rm(baseline, { recursive: true, force: true });
     }
   }
 }

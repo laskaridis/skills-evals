@@ -78,8 +78,7 @@ Use it for anything whose correct form can vary in wording.
 - Keep an ID when rewording the same requirement; use a new ID for a new one.
 
 The harness verifies that every expected ID appears exactly once in the judge's
-response and that no unexpected IDs appear. The checklist is covered by
-`inputs_hash`.
+response and that no unexpected IDs appear.
 
 ## Test that a skill asks instead of guessing
 
@@ -106,43 +105,27 @@ hooks run through Node's type stripping, so use erasable syntax only (no
 
 ```ts
 import type { CheckContext } from '@laskaridis/skills-evals';
-import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
 
-export async function checkCase({
-  caseId,
-  workspace,
-  initialSnapshot,
-  finalResponse,
-}: CheckContext) {
+export function checkCase({ caseId, changedFiles }: CheckContext) {
   const failures: string[] = [];
-  if (caseId === 'stale-command') {
-    const content = await readFile(path.join(workspace, 'package.json')).catch(
-      () => null,
+  if (caseId === 'stale-command' && changedFiles.includes('package.json')) {
+    failures.push(
+      'package.json changed or was deleted; only documentation should change.',
     );
-    const hash =
-      content === null
-        ? null
-        : createHash('sha256').update(content).digest('hex');
-    if (hash !== initialSnapshot['package.json']) {
-      failures.push(
-        'package.json changed or became unreadable; only documentation should change.',
-      );
-    }
   }
   return { status: failures.length ? 'fail' : 'pass', failures };
 }
 ```
 
 - `workspace`: path of the temporary repository.
-- `initialSnapshot`: initial repository-relative paths mapped to SHA-256 hashes.
+- `changedFiles`: repository-relative paths the agent added, modified or
+  deleted, sorted. Detected with Git outside the workspace, so commits or other
+  Git actions by the agent do not hide changes.
 - `finalResponse`: the agent's last response.
 - Return exactly `status` (`pass` | `fail`) and `failures` (array of nonempty
   strings): empty when passing, at least one entry when failing.
 
-The package also exports helpers for hooks: `snapshot(root)` (hash a tree to
-compare with `initialSnapshot`), `readablePath(root, relative)` (safe, ordinary,
+The package also exports helpers for hooks: `readablePath(root, relative)` (safe, ordinary,
 readable file), `readJSON`, `nonempty`, `object` and `exactKeys`.
 
 Checks run after execution, and on early exits when feasible. Throwing or

@@ -39,7 +39,7 @@ for (const value of [
   });
 }
 
-test('setup failure archives workspace and does not run validator without initial snapshot', async (t) => {
+test('setup failure archives workspace and does not run validator', async (t) => {
   // Given
   const { root, options, item } = await fixture(t);
   let called = false;

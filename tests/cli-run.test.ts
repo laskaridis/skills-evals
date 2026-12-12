@@ -66,11 +66,8 @@ test('orchestrator runs sorted cases and archives exact inputs without credentia
   );
 
   assert.equal(result!.results.format_version, 3);
-  assert.ok(result!.results.skill_hash);
   assert.equal(saved.cases.length, 2);
 
-  assert.ok(saved.skill_hash);
-  assert.ok(saved.inputs_hash);
   assert.ok(saved.harness_git);
   assert.match(
     saved.harness_version,
@@ -117,7 +114,6 @@ test('orchestrator runs a no-skill baseline', async (t) => {
   );
 
   // Then
-  assert.equal(baseline!.results.skill_hash, 'none');
   assert.equal(baseline!.results.settings.skill_mode, 'none');
   assert.equal(calls[0].prompt, prompt);
 });

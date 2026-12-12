@@ -10,7 +10,6 @@ import type { CaseResult } from './run-case.ts';
 import type { CalibrationResult } from './calibration.ts';
 import type { JsonRecord } from './utils.ts';
 import { gitState } from './git.ts';
-import { hashInputs, hashSkill } from './run-inputs.ts';
 import { TIMEOUT, type ExecutionOptions } from './execution.ts';
 
 /** Persisted result of a run. `format_version` is the version of this format, currently 3. */
@@ -21,8 +20,6 @@ export interface RunResults {
   run_id?: string;
   selection?: { case: string | null };
   settings: JsonRecord;
-  skill_hash?: string;
-  inputs_hash?: string;
   /** Git state of the project directory the run started from. */
   harness_git?: { commit: string | null; dirty: boolean | null };
   /** Harness package that ran, as `name@version`; absent in older results. */
@@ -50,39 +47,26 @@ export interface RunResultsSource {
   agent: Agent;
   runId: string;
   cliVersion: string;
-  /** Live suite directory; `options.skill` and `options.grading` point at live sources. */
-  suite: string;
   /** Project directory the run started from, whose Git state is recorded. */
   repo: string;
   /** Harness package that runs, as `name@version`. */
   harness: string;
 }
 
-/**
- * Creates the results of a run before any case has run. Reads the skill, grading
- * and suite files to record their hashes.
- *
- * Throws if any hashed input is not an ordinary file.
- */
-export async function buildRunResults({
+/** Creates the results of a run before any case has run. */
+export function buildRunResults({
   options,
   agent,
   runId,
   cliVersion,
-  suite,
   repo,
   harness,
-}: RunResultsSource): Promise<RunResults> {
-  const skillHash = options.noSkill ? 'none' : await hashSkill(options.skill);
-  const inputsHash = await hashInputs(suite, options.grading);
-
+}: RunResultsSource): RunResults {
   return {
     format_version: RESULTS_VERSION,
     skill: options.skillName,
     run_id: runId,
     selection: { case: options.case ?? null },
-    skill_hash: skillHash,
-    inputs_hash: inputsHash,
     harness_git: gitState(repo),
     harness_version: harness,
     settings: {

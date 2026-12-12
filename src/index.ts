@@ -15,8 +15,6 @@ export type {
   CheckStatus,
 } from './lib/checks.ts';
 
-export type { Snapshot } from './lib/utils.ts';
-
 export type { RunOptions } from './lib/arguments.ts';
 
 export type { RunResults } from './lib/results.ts';
@@ -29,7 +27,6 @@ export {
   object,
   readablePath,
   readJSON,
-  snapshot,
 } from './lib/utils.ts';
 
 export { main } from './lib/cli.ts';

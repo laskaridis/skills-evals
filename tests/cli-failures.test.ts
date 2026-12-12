@@ -59,11 +59,6 @@ for (const [name, mutate, extra] of [
     },
     [],
   ],
-  [
-    'nonregular archival suite file',
-    (e) => fs.mkdir(path.join(e.suite, 'README.md')),
-    [],
-  ],
 ] as [string, (e: any) => Promise<unknown>, string[]][]) {
   test(`main rejects ${name} before model calls`, async (t) => {
     // Given

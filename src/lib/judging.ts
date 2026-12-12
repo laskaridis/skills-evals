@@ -9,14 +9,8 @@ import type { Requirement } from './cases.ts';
 import * as fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import {
-  exactKeys,
-  nonempty,
-  snapshot,
-  writeJSON,
-  type JsonRecord,
-} from './utils.ts';
-import { gitInit } from './git.ts';
+import { exactKeys, nonempty, writeJSON, type JsonRecord } from './utils.ts';
+import { gitChangedFiles, gitInit, gitTree } from './git.ts';
 import {
   invoke,
   type Execution,
@@ -88,6 +82,7 @@ export async function judge(
   const workspace = await fs.mkdtemp(
     path.join(os.tmpdir(), 'skill-eval-judge-'),
   );
+  const baseline = `${workspace}.baseline`;
 
   try {
     await writeJSON(path.join(directory, 'bundle.json'), {
@@ -111,7 +106,7 @@ export async function judge(
     }
 
     gitInit(workspace);
-    const before = await snapshot(workspace);
+    const before = gitTree(workspace, baseline);
     const execution = await (options.transport ?? invoke)(
       options,
       runtime,
@@ -126,7 +121,7 @@ export async function judge(
       return { status: execution.status, verdicts: [], execution };
     }
 
-    if (JSON.stringify(await snapshot(workspace)) !== JSON.stringify(before)) {
+    if (gitChangedFiles(workspace, baseline, before).length) {
       return {
         status: 'execution_error',
         verdicts: [],
@@ -156,6 +151,7 @@ export async function judge(
     return { status: 'ok', verdicts: finding.findings, execution };
   } finally {
     await fs.rm(workspace, { recursive: true, force: true });
+    await fs.rm(baseline, { recursive: true, force: true });
   }
 }
 

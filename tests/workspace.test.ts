@@ -1,5 +1,5 @@
 /**
- * Tests snapshotting, copying and archiving of workspace trees.
+ * Tests copying and archiving of workspace trees.
  *
  * @module
  */
@@ -10,10 +10,10 @@ import * as fs from 'node:fs/promises';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { temporary, put } from './helpers.ts';
-import { readJSON, sha, snapshot } from '../src/lib/utils.ts';
+import { readJSON, sha } from '../src/lib/utils.ts';
 import { archiveWorkspace, copyTree } from '../src/lib/workspace.ts';
 
-test('snapshots and archives hash regular files and record links and special files without copying them', async (t) => {
+test('archives hash regular files and record links and special files without copying them', async (t) => {
   // Given
   const root = await temporary(t);
   const source = path.join(root, 'source');
@@ -24,20 +24,12 @@ test('snapshots and archives hash regular files and record links and special fil
   const mkfifo = spawnSync('mkfifo', [path.join(source, 'fifo')]);
 
   // When
-  const hashes = await snapshot(source);
-
   await archiveWorkspace(source, root, 'archive');
 
   const manifest = await readJSON(path.join(root, 'archive.manifest.json'));
 
   // Then
   assert.equal(mkfifo.status, 0);
-
-  assert.deepEqual(hashes, {
-    fifo: 'NON_REGULAR_FILE',
-    link: 'NON_REGULAR_FILE',
-    'nested/file': sha('abc'),
-  });
 
   assert.deepEqual(manifest.fifo, { type: 'other', target: null });
   assert.deepEqual(manifest.link, { type: 'symlink', target: '/outside' });
