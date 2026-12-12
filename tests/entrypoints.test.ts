@@ -1,8 +1,7 @@
 import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 
-// Imports `module` fresh with `args` as the process arguments.
-async function importWith(
+async function _importFreshWith(
   t: import('vitest').TestContext,
   module: string,
   args: string[],
@@ -34,14 +33,17 @@ for (const args of [['--help'], ['--self-test']]) {
     });
 
     // When
-    const { oldExit } = await importWith(t, '../src/bin.ts', ['plan', ...args]);
+    const { oldExit } = await _importFreshWith(t, '../src/bin.ts', [
+      'plan',
+      ...args,
+    ]);
 
     // Then
     assert.equal(process.exitCode, args[0] === '--help' ? oldExit : 2);
   });
 }
 
-for (const module of ['../src/lib/cli.ts', '../src/index.ts']) {
+for (const module of ['../src/lib/cli/cli.ts', '../src/index.ts']) {
   test(`importing ${module} has no CLI effects`, async (t) => {
     // Given
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -49,7 +51,7 @@ for (const module of ['../src/lib/cli.ts', '../src/index.ts']) {
     t.onTestFinished(() => log.mockRestore());
 
     // When
-    await importWith(t, module, ['--help']);
+    await _importFreshWith(t, module, ['--help']);
 
     // Then
     assert.equal(log.mock.calls.length, 0);

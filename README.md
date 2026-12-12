@@ -95,7 +95,6 @@ early.
 | `--judge-model MODEL`      | Judge model. Defaults to the agent's model unless a config file sets `judge_model`.                                                                          |
 | `--reasoning EFFORT`       | Agent reasoning effort. Defaults to `high`; use a value your model supports.                                                                                 |
 | `--judge-reasoning EFFORT` | Judge reasoning effort. Defaults to the agent's unless a config file sets `judge_reasoning`.                                                                 |
-| `--compare FILE`           | Compare against an earlier `results.json`. Still runs agent and judge.                                                                                       |
 | `--calibrate`              | Also judge the prepared controls in the suite, only those of `--case` when given (see [controls](docs/ADD_CASES.md#check-the-judge-with-controls)).          |
 | `--create`                 | With `--case`, scaffold `<suites>/<skill>/cases/<CASE_ID>/` (prompt, checklist, fixtures). Fails if the suite is missing or the case exists; needs no model. |
 | `--config FILE`            | Read paths and execution settings from `FILE`, overriding other config files.                                                                                |
@@ -166,20 +165,12 @@ A suite may have one check hook (`checks.ts`, `checks.mts`, `checks.js` or
 package:
 
 ```ts
-import {
-  snapshot,
-  type CheckContext,
-  type CheckResult,
-} from '@laskaridis/skills-evals';
+import type { CheckContext, CheckResult } from '@laskaridis/skills-evals';
 
-export async function checkCase({
-  workspace,
-  initialSnapshot,
-}: CheckContext): Promise<CheckResult> {
-  const after = await snapshot(workspace);
-  const failures = Object.keys(initialSnapshot)
-    .filter((file) => after[file] !== initialSnapshot[file])
-    .map((file) => `Input modified or deleted: ${file}`);
+export function checkCase({ changedFiles }: CheckContext): CheckResult {
+  const failures = changedFiles
+    .filter((file) => file !== 'README.md')
+    .map((file) => `Only README.md may change: ${file}`);
 
   return { status: failures.length ? 'fail' : 'pass', failures };
 }
@@ -221,7 +212,7 @@ Add `**/artifacts/` to your `.gitignore`. Each run writes:
 ```text
 <suites>/<skill>/artifacts/<run-id>/
   report.md                 # Findings and evidence links
-  results.json              # Format-version-3 results for tools/comparison
+  results.json              # Format-version-3 results for tools
   <case>/
     result.json
     workspace/              # Final files
@@ -235,52 +226,28 @@ Invocation directories keep `prompt.txt`, `trace.jsonl`, `stderr.txt`,
 `final.txt`, and `execution.json`; judge directories add `bundle.json`, the
 rubric, schema, and `finding.json`. Start with `final.txt` for a response,
 `bundle.json` for what the judge saw, and `stderr.txt` for failures. Results
-also retain requested and observed settings, input hashes, and raw usage. Runs
-read the skill, cases, grading inputs, and suite hooks from the live sources;
-nothing is copied into the run folder. `skill_hash`, `inputs_hash`,
-`harness_version` and `harness_git` (the Git state of the project directory)
-identify the versions used, so they show whether two runs are comparable, but
-the artifacts alone do not replay a run. Editing the skill or cases while a run
+also retain requested and observed settings and raw usage. Runs read the
+skill, cases, grading inputs, and suite hooks from the live sources; nothing is
+copied into the run folder. `harness_version` and `harness_git` (the Git state
+of the project directory) identify the versions used, but the artifacts alone
+do not replay a run. Editing the skill or cases while a run
 is in progress affects that run.
-
-## Compare a change with a baseline
-
-Compare an evaluation against a baseline to find out whether an edit to a skill
-made it better or worse, instead of judging from a single run:
-
-```sh
-npx skills-evals plan --model YOUR_MODEL \
-  --compare evals/skills/plan/artifacts/BASELINE_RUN_ID/results.json
-
-# or evaluate a skill snapshot stored elsewhere, with the same suite and cases
-npx skills-evals plan --skill /path/to/candidate/plan --model YOUR_MODEL \
-  --compare evals/skills/plan/artifacts/BASELINE_RUN_ID/results.json
-```
-
-The comparison (in the report and `results.json`) matches skill, case ID, and
-requirement ID, and separately reports pass/fail changes, availability changes,
-and added/removed cases and requirements. Requirements are compared only when
-both judges succeeded. With `--case`, other baseline cases are excluded rather
-than reported as removed. Changes to case inputs, skill contents, harness
-version, project Git state or runtime settings can change what is being
-measured, so read the limitations alongside the findings. Only version-3
-results are accepted.
 
 ## Measure the skill's value
 
-Run the same model, cases, checks, and judge without the skill, then compare a
-normal run with that baseline:
+Run the same model, cases, checks, and judge without the skill, then compare
+its `report.md` with that of a normal run. For each case, compare the `Checks`
+status and each requirement's verdict (`pass`, `fail` or `ungradable`) with
+its evidence:
 
 ```sh
 npx skills-evals plan --model YOUR_MODEL --no-skill
 
-npx skills-evals plan --model YOUR_MODEL \
-  --compare evals/skills/plan/artifacts/NO_SKILL_RUN_ID/results.json
+npx skills-evals plan --model YOUR_MODEL
 ```
 
 The agent receives the unmodified `prompt.md` in a workspace holding only the
-fixtures. `results.json` records `skill_mode: none` and `skill_hash: none`, and
-the comparison says that it is a with/without-skill comparison.
+fixtures. `results.json` records `skill_mode: none`.
 
 Before reading a difference as the skill's value, check that:
 

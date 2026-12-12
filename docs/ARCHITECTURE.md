@@ -4,7 +4,7 @@ The harness runs a skill against fixture cases with an agent CLI (Codex by defau
 or Claude via `--agent`), then grades
 the outcome with a separate judge invocation of the same CLI. Agent-specific
 behaviour (arguments, skill directory and prompt, trace parsing, runtime
-isolation) lives in `src/lib/agents.ts`. It produces a self-contained
+isolation) lives in `src/lib/agents/`, one module per agent. It produces a self-contained
 artifact directory per run. There is no aggregate score or release gate; one
 run per case is exploratory.
 
@@ -17,14 +17,15 @@ run per case is exploratory.
   is checked first (preflight), so a typo fails in seconds, not after minutes of model calls.
 - **Traceable runs.** Skill, cases, grading inputs, suite hooks, and harness
   code all run from the live sources; nothing is snapshotted. `results.json`
-  records `skill_hash`, `inputs_hash` (grading, cases, judge controls, suite files), the
-  harness version and the project's Git state, so comparability can be judged, but a run cannot be
+  records the harness version and the project's Git state, but a run cannot be
   replayed from its artifacts and is not isolated from mid-run edits.
 - **Provider-specific isolation.** Agent and judge use separate workspaces.
   Codex uses a temporary `CODEX_HOME`, workspace-write agent sandbox, and
   read-only judge sandbox. Claude uses a temporary config directory only when
   environment credentials are present; its judge has a restricted tool allowlist,
-  not an OS-level read-only sandbox.
+  not an OS-level read-only sandbox. For both, the judge fails with
+  `execution_error` if it changes any file in its workspace, as detected with Git
+  outside that workspace.
 - **Separate between quality and infrastructure failures.** Requirement failures are results.
   Execution, judge or validator errors are infrastructure failures (exit 2).
 - **Evidence over inline prompts.** The judge reads files (rubric, schema,
@@ -36,9 +37,9 @@ Package:
 
 ```
 src/bin.ts               Executable entry (`skills-evals`)
-src/lib/cli.ts           Argument and config parsing, suite orchestration (`main`)
+src/lib/cli/cli.ts       Programmatic entry (`main`)
 src/index.ts             Public API for check hooks and programmatic use
-src/lib/                 Implementation modules
+src/lib/                 Implementation modules (see "Dependencies")
 grading/                 Default judge rubric.md and quality.schema.json
 tests/                   Harness tests
 ```
@@ -53,56 +54,45 @@ evals/skills/<skill>/    Its evaluation suite (see "Evaluation suite folder")
 
 ## Dependencies
 
-Imports between `cli.ts` and the `lib/` modules. An arrow points from the
-importer to the imported module. Dotted arrows are type-only imports.
-`utils.ts`, the shared helper module, is left out to reduce clutter.
+Modules in `src/lib/`, one folder per concern:
+
+| Folder    | Modules                                                                                                 |
+| --------- | ------------------------------------------------------------------------------------------------------- |
+| `cli`     | `cli.ts` (`main`), `program.ts` (flags), `arguments.ts`                                                 |
+| `config`  | `config.ts` (config file parsing), `layers.ts` (merges config files, resolves paths)                    |
+| `agents`  | `registry.ts`, `agent.ts` (contract), `trace.ts`, `claude.ts`, `codex.ts`, `execution.ts`, `process.ts` |
+| `cases`   | `cases.ts`, `fixtures.ts`, `checklist.ts` (`expected.md`)                                               |
+| `checks`  | `checks.ts` (hook contract), `run.ts`                                                                   |
+| `judge`   | `judging.ts`, `calibration.ts`, `controls.ts`, `declarations.ts`                                        |
+| `run`     | `suite.ts` (runs cases, then calibration), `case.ts`, `case-workspace.ts`, `preflight.ts`               |
+| `results` | `results.ts`, `reporting.ts` (`report.md`, observed settings)                                           |
+| `ui`      | `*.ts` (terminal output)                                                                                |
+
+The shared helpers `utils.ts`, `git.ts`, `workspace.ts` and `package.ts` stay at the
+root of `src/lib/`.
+
+Imports between folders. An arrow points from the importer to the imported
+folder. Dotted arrows are type-only imports. The shared helpers are left out to
+reduce clutter.
 
 ```mermaid
 flowchart TD
-  run[cli.ts]
-  agents[agents.ts]
-  calibration[calibration.ts]
-  cases[cases.ts]
-  config[config.ts]
-  checks[checks.ts]
-  controls[controls.ts]
-  execution[execution.ts]
-  judging[judging.ts]
-  preflight[preflight.ts]
-  reporting[reporting.ts]
-  results[results.ts]
-  runCase[run-case.ts]
-  ui[ui.ts]
-
-  run --> agents & calibration & cases & checks & config & controls & preflight
-  run --> reporting & results & runCase & ui
-  run -.-> execution
-
-  preflight --> agents & cases & checks & controls & results
-
-  runCase --> agents & execution & judging
-  runCase -.-> cases & checks
-
-  calibration --> judging
-  calibration -.-> cases & controls
-
-  judging --> execution
-  judging -.-> cases
-
-  execution --> agents
-
-  controls -.-> cases & judging
+  cli --> agents & cases & checks & config
+  cli --> judge & results & run & ui
 
   config --> agents
 
-  results --> execution & checks
-  results -.-> agents & calibration & reporting & runCase
+  run --> agents & cases & checks & judge & ui
+  run -.-> cli & results
 
-  reporting --> results
-  reporting -.-> runCase
+  judge --> agents
+  judge -.-> cases
 
-  ui --> reporting
-  ui -.-> calibration & execution & judging & results & runCase
+  results --> agents
+  results -.-> judge & run
+
+  ui --> results
+  ui -.-> agents & judge & run
 ```
 
 ## Execution flow
@@ -111,16 +101,16 @@ flowchart TD
 CLI args + config      flag > --config > suite config.yml > skills-evals.config.yml > default
   │
   ▼
- [1] Preflight          see preflight.ts
+ [1] Preflight          see run/preflight.ts
   │
   ▼
- [2] Hash inputs        load cases from the live suite · skill/inputs hashes · provider-specific runtime
+ [2] Load inputs        load cases from the live suite · provider-specific runtime
   ▼
  [3] For each case (sequential)
   │
   │   workspace = temp dir
   │     ├─ .agents/skills/<name>/   (copy of the skill; .claude/skills/ for claude)
-  │     └─ fixtures/*                (git init, snapshot)
+  │     └─ fixtures/*                (git init, baseline tree)
   │
   │   Agent            prompt = "$skill …" + prompt.md          (workspace-write)
   │        ▼
@@ -133,7 +123,7 @@ CLI args + config      flag > --config > suite config.yml > skills-evals.config.
   ▼
  [4] Calibration        --calibrate: judge controls
   ▼
- [5] Persist            results.json · report.md · baseline comparison (--compare)
+ [5] Persist            results.json · report.md
                        exit 2 if infrastructureFailure()
 ```
 
@@ -169,9 +159,9 @@ evals/skills/<skill>/
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `cases/<id>/`        | One scenario; `<id>` is the name passed to `--case`. Safe names only. No `.git`, symlinks or non-regular files.                                                                                                                                                                                                                                                            |
 | `prompt.md`          | The user request. The harness prepends the explicit `$<skill>` invocation. Write it as a real request; do not mention the checklist.                                                                                                                                                                                                                                       |
-| `expected.md`        | Requirements the quality judge grades: one `- [id] text` each, indented lines continue it. IDs are stable and unique, since results and `--compare` key on them.                                                                                                                                                                                                           |
-| `fixtures/`          | Starting workspace, copied as-is and committed in a temp git repo. Mirror the layout the skill expects (e.g. `specs/…`). Fixture edits are allowed unless a suite-specific validator rejects them. Use `.gitkeep` for an empty fixtures directory.                                                                                                                         |
-| `checks.ts`          | Optional deterministic checks (output files, schema, protected inputs). Export `checkCase`, which receives `{caseId, workspace, initialSnapshot, finalResponse}` and returns `{status: pass \| fail, failures[]}`. The result goes to the judge as evidence. May be `checks.mts`, `checks.js` or `checks.mjs` instead; at most one per suite.                              |
+| `expected.md`        | Requirements the quality judge grades: one `- [id] text` each, indented lines continue it. IDs are stable and unique, since results key on them.                                                                                                                                                                                                                           |
+| `fixtures/`          | Starting workspace, copied as-is into a temp git repo (not committed). Mirror the layout the skill expects (e.g. `specs/…`). Fixture edits are allowed unless a suite-specific validator rejects them. Use `.gitkeep` for an empty fixtures directory.                                                                                                                     |
+| `checks.ts`          | Optional deterministic checks (output files, schema, protected inputs). Export `checkCase`, which receives `{caseId, workspace, changedFiles, finalResponse}` and returns `{status: pass \| fail, failures[]}`. The result goes to the judge as evidence. May be `checks.mts`, `checks.js` or `checks.mjs` instead; at most one per suite.                                 |
 | `judge-controls/`    | Optional known good and bad controls for `--calibrate`. `controls.yml` declares each control (`case`, `description`, `default` and `expect` verdicts); `fixtures/<control>/` holds its `final-message.md` and optional `skill-output-files/`. Include flawed outputs that look plausible. See [Check the judge with controls](ADD_CASES.md#check-the-judge-with-controls). |
 | `artifacts/<runId>/` | Output of one run; see [Evaluation artifacts](#evaluation-artifacts). Never edit or commit.                                                                                                                                                                                                                                                                                |
 
@@ -189,9 +179,8 @@ results.json  report.md
 calibration/<control>/
 ```
 
-`results.json` records `skill_hash`, `inputs_hash`, the requested
-settings and the settings observed by the CLI. `--compare` uses these to report
-which differences limit the comparison.
+`results.json` records the requested settings and the settings observed by the
+CLI.
 
 ### Case statuses
 

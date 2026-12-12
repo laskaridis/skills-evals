@@ -13,15 +13,13 @@ export type {
   CheckContext,
   CheckResult,
   CheckStatus,
-} from './lib/checks.ts';
+} from './lib/checks/checks.ts';
 
-export type { Snapshot } from './lib/utils.ts';
+export type { RunOptions } from './lib/cli/arguments.ts';
 
-export type { RunOptions } from './lib/cli.ts';
+export type { RunResults } from './lib/results/results.ts';
 
-export type { RunResults } from './lib/results.ts';
-
-export type { Transport } from './lib/execution.ts';
+export type { Transport } from './lib/agents/execution.ts';
 
 export {
   exactKeys,
@@ -29,7 +27,6 @@ export {
   object,
   readablePath,
   readJSON,
-  snapshot,
 } from './lib/utils.ts';
 
-export { main } from './lib/cli.ts';
+export { main } from './lib/cli/cli.ts';

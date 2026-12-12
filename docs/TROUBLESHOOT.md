@@ -16,4 +16,3 @@
 | `timeout` / `execution_error` | Follow report links to the trace, stderr, and command. The limit is a fixed ten minutes.                            |
 | Judge `invalid_response`      | Compare `final.txt` with the archived schema and bundle: malformed JSON, missing/duplicate IDs, or absent evidence. |
 | Check `error`                 | Read the validator error; check return shape and file handling.                                                     |
-| Unexpected comparison         | Check case selection, requirement IDs/text, hashes, and runtime settings before interpreting a change.              |
