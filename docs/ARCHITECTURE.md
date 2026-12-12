@@ -37,7 +37,7 @@ Package:
 
 ```
 src/bin.ts               Executable entry (`skills-evals`)
-src/lib/cli.ts           Programmatic entry (`main`)
+src/lib/cli/cli.ts       Programmatic entry (`main`)
 src/index.ts             Public API for check hooks and programmatic use
 src/lib/                 Implementation modules (see "Dependencies")
 grading/                 Default judge rubric.md and quality.schema.json
@@ -54,63 +54,45 @@ evals/skills/<skill>/    Its evaluation suite (see "Evaluation suite folder")
 
 ## Dependencies
 
-Modules in `src/lib/`, grouped by concern:
+Modules in `src/lib/`, one folder per concern:
 
-| Group         | Modules                                                                                                        |
-| ------------- | -------------------------------------------------------------------------------------------------------------- |
-| `cli`         | `cli.ts` (`main`), `suite-run.ts` (runs cases, then calibration)                                               |
-| `arguments`   | `arguments.ts`, `program.ts` (flags), `config-layers.ts`, `package.ts`                                         |
-| `config`      | `config.ts` (config file parsing)                                                                              |
-| `agents`      | `agents.ts` (registry), `agents/agent.ts` (contract), `agents/trace.ts`, `agents/claude.ts`, `agents/codex.ts` |
-| `preflight`   | `preflight.ts`                                                                                                 |
-| `cases`       | `cases.ts`, `case-fixtures.ts`, `checklist.ts` (`expected.md`)                                                 |
-| `controls`    | `controls.ts`, `control-declarations.ts`                                                                       |
-| `checks`      | `checks.ts` (hook contract), `run-checks.ts`                                                                   |
-| `runCase`     | `run-case.ts`, `case-workspace.ts`                                                                             |
-| `execution`   | `execution.ts`, `process-capture.ts`                                                                           |
-| `judging`     | `judging.ts`                                                                                                   |
-| `calibration` | `calibration.ts`                                                                                               |
-| `results`     | `results.ts`                                                                                                   |
-| `reporting`   | `reporting.ts` (`report.md`, observed settings)                                                                |
-| `ui`          | `ui/*.ts` (terminal output)                                                                                    |
+| Folder    | Modules                                                                                                 |
+| --------- | ------------------------------------------------------------------------------------------------------- |
+| `cli`     | `cli.ts` (`main`), `program.ts` (flags), `arguments.ts`                                                 |
+| `config`  | `config.ts` (config file parsing), `layers.ts` (merges config files, resolves paths)                    |
+| `agents`  | `registry.ts`, `agent.ts` (contract), `trace.ts`, `claude.ts`, `codex.ts`, `execution.ts`, `process.ts` |
+| `cases`   | `cases.ts`, `fixtures.ts`, `checklist.ts` (`expected.md`)                                               |
+| `checks`  | `checks.ts` (hook contract), `run.ts`                                                                   |
+| `judge`   | `judging.ts`, `calibration.ts`, `controls.ts`, `declarations.ts`                                        |
+| `run`     | `suite.ts` (runs cases, then calibration), `case.ts`, `case-workspace.ts`, `preflight.ts`               |
+| `results` | `results.ts`, `reporting.ts` (`report.md`, observed settings)                                           |
+| `ui`      | `*.ts` (terminal output)                                                                                |
 
-Imports between groups. An arrow points from the importer to the imported
-group. Dotted arrows are type-only imports. The shared helpers `utils.ts`,
-`git.ts` and `workspace.ts` are left out to reduce clutter.
+The shared helpers `utils.ts`, `git.ts`, `workspace.ts` and `package.ts` stay at the
+root of `src/lib/`.
+
+Imports between folders. An arrow points from the importer to the imported
+folder. Dotted arrows are type-only imports. The shared helpers are left out to
+reduce clutter.
 
 ```mermaid
 flowchart TD
-  cli --> agents & arguments & calibration & cases & checks
-  cli --> controls & preflight & reporting & results & runCase & ui
-  cli -.-> execution
-
-  arguments --> agents & config
-  arguments -.-> preflight & results & runCase
+  cli --> agents & cases & checks & config
+  cli --> judge & results & run & ui
 
   config --> agents
 
-  preflight --> agents & cases & checks & controls & results
+  run --> agents & cases & checks & judge & ui
+  run -.-> cli & results
 
-  runCase --> agents & checks & execution & judging
-  runCase -.-> cases
+  judge --> agents
+  judge -.-> cases
 
-  calibration --> judging
-  calibration -.-> cases & controls
+  results --> agents
+  results -.-> judge & run
 
-  judging --> execution
-  judging -.-> cases
-
-  execution --> agents
-
-  controls -.-> cases & judging
-
-  results --> execution
-  results -.-> agents & calibration & runCase
-
-  reporting -.-> results
-
-  ui --> reporting
-  ui -.-> calibration & execution & judging & results & runCase
+  ui --> results
+  ui -.-> agents & judge & run
 ```
 
 ## Execution flow
@@ -119,7 +101,7 @@ flowchart TD
 CLI args + config      flag > --config > suite config.yml > skills-evals.config.yml > default
   │
   ▼
- [1] Preflight          see preflight.ts
+ [1] Preflight          see run/preflight.ts
   │
   ▼
  [2] Load inputs        load cases from the live suite · provider-specific runtime

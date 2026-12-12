@@ -4,8 +4,8 @@
  * @module
  */
 
-import type { CaseResult } from '../run-case.ts';
-import type { JudgeResult } from '../judging.ts';
+import type { CaseResult } from '../run/case.ts';
+import type { JudgeResult } from '../judge/judging.ts';
 import { firstLine, formatDuration, heading, icons, line } from './terminal.ts';
 
 /** Prints a case under its own heading, listing failed checks and every requirement verdict. */

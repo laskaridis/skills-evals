@@ -43,7 +43,7 @@ for (const args of [['--help'], ['--self-test']]) {
   });
 }
 
-for (const module of ['../src/lib/cli.ts', '../src/index.ts']) {
+for (const module of ['../src/lib/cli/cli.ts', '../src/index.ts']) {
   test(`importing ${module} has no CLI effects`, async (t) => {
     // Given
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});

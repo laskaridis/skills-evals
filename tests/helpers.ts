@@ -6,9 +6,9 @@
  */
 
 import type { TestContext } from 'vitest';
-import type { CaseDefinition, Requirement } from '../src/lib/cases.ts';
-import type { JudgeVerdict } from '../src/lib/judging.ts';
-import type { RunOptions } from '../src/lib/arguments.ts';
+import type { CaseDefinition, Requirement } from '../src/lib/cases/cases.ts';
+import type { JudgeVerdict } from '../src/lib/judge/judging.ts';
+import type { RunOptions } from '../src/lib/cli/arguments.ts';
 import * as fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';

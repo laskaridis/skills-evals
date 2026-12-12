@@ -4,7 +4,7 @@
  * @module
  */
 
-import type { Execution } from '../execution.ts';
+import type { Execution } from '../agents/execution.ts';
 
 /**
  * Sums input and output tokens over `executions` into a line such as `agent 1.5k in / 300 out`.

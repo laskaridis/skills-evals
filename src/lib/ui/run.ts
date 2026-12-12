@@ -4,9 +4,9 @@
  * @module
  */
 
-import type { RunResults } from '../results.ts';
+import type { RunResults } from '../results/results.ts';
 import path from 'node:path';
-import { infrastructureFailure } from '../reporting.ts';
+import { infrastructureFailure } from '../results/reporting.ts';
 import { dim, formatDuration, icons, paint } from './terminal.ts';
 import { tokenSummary } from './tokens.ts';
 

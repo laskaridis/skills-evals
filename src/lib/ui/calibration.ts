@@ -4,7 +4,7 @@
  * @module
  */
 
-import type { CalibrationResult } from '../calibration.ts';
+import type { CalibrationResult } from '../judge/calibration.ts';
 import { dim, firstLine, heading, icons, line } from './terminal.ts';
 
 /** Prints the calibration heading, then one line per control, or a single line when calibration did not run. */

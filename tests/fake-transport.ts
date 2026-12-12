@@ -6,7 +6,10 @@
  */
 
 import type { InvocationMode } from '../src/lib/agents/agent.ts';
-import type { ExecutionOptions, Transport } from '../src/lib/execution.ts';
+import type {
+  ExecutionOptions,
+  Transport,
+} from '../src/lib/agents/execution.ts';
 import * as fs from 'node:fs/promises';
 import path from 'node:path';
 import { readJSON, writeJSON, type JsonRecord } from '../src/lib/utils.ts';

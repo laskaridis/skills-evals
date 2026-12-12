@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fakeClaude } from '../fake-clis.ts';
 import { put, temporary, withPath } from '../helpers.ts';
-import { invoke } from '../../src/lib/execution.ts';
+import { invoke } from '../../src/lib/agents/execution.ts';
 import { readJSON } from '../../src/lib/utils.ts';
 
 for (const judge of [false, true]) {
